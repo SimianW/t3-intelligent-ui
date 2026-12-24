@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>T3 Intelligent UI · Proposed architecture</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: var(--foreground, CanvasText);
+        --paper: var(--background, Canvas);
+        --dim: color-mix(in srgb, var(--ink) 68%, var(--paper));
+        --line: color-mix(in srgb, var(--ink) 22%, var(--paper));
+        --new: light-dark(#175fb7, #8fbcff);
+        --host: light-dark(#006d61, #5fdbbd);
+        --route: var(--ink);
+        --passive: color-mix(in srgb, var(--ink) 42%, var(--paper));
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 760px;
+        font: 14px/1.42 var(--font-sans, system-ui);
+        color: var(--ink);
+      }
+      nav,
+      header,
+      .key {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 6px 13px;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        color: var(--paper);
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--new);
+        outline-offset: 2px;
+      }
+      .key {
+        font-size: 12px;
+        gap: 14px;
+        color: var(--dim);
+      }
+      .key span {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .key span:before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        box-sizing: border-box;
+        border: 1.6px solid var(--host);
+        border-radius: 3px;
+      }
+      .key span + span:before {
+        border-color: var(--new);
+        border-style: dashed;
+      }
+      #map {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1.08fr 1.2fr 1fr;
+        column-gap: 42px;
+        row-gap: 32px;
+        align-items: center;
+        margin-top: 16px;
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .node {
+        position: relative;
+        border: 1.3px solid var(--tone);
+        border-radius: 10px;
+        padding: 10px 7px;
+        text-align: center;
+        --tone: var(--host);
+        background: color-mix(in srgb, var(--tone) 5%, var(--paper));
+        font-weight: 600;
+        min-width: 0;
+      }
+      .node[data-plan] {
+        --tone: var(--new);
+        border-style: dashed;
+      }
+      .node small {
+        display: block;
+        color: var(--dim);
+        font-size: 12px;
+        font-weight: 400;
+        margin-top: 3px;
+      }
+      .node.idle {
+        border-color: var(--line);
+        background: transparent;
+        color: var(--dim);
+      }
+      #ask {
+        grid-area: 1/2;
+      }
+      #guide {
+        grid-area: 2/1;
+      }
+      #agent {
+        grid-area: 2/2;
+      }
+      #text {
+        grid-area: 2/3;
+      }
+      #lib {
+        grid-area: 3/1;
+      }
+      #build {
+        grid-area: 3/2;
+      }
+      #retry {
+        grid-area: 4/3;
+      }
+      #check {
+        grid-area: 4/2;
+      }
+      #send {
+        grid-area: 5/2;
+      }
+      #view {
+        grid-area: 6/2;
+      }
+      #state {
+        grid-area: 6/3;
+      }
+      #control {
+        grid-area: 6/1;
+      }
+      #lib,
+      #guide {
+        text-align: left;
+        padding-left: 14px;
+      }
+      #guide b,
+      #lib b {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      b {
+        font-weight: 600;
+      }
+      .code {
+        font: 600 13px var(--font-mono, ui-monospace, monospace);
+      }
+      aside {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+      }
+      aside b {
+        white-space: nowrap;
+        color: var(--host);
+      }
+      #result {
+        color: var(--dim);
+      }
+      @media (max-width: 580px) {
+        #map {
+          grid-template-columns: 1.12fr 1fr;
+          column-gap: 32px;
+          row-gap: 26px;
+          margin-right: 13px;
+        }
+        #ask {
+          grid-area: 1/1;
+        }
+        #guide {
+          grid-area: 2/2;
+        }
+        #agent {
+          grid-area: 2/1;
+        }
+        #text {
+          grid-area: 3/2;
+        }
+        #lib {
+          grid-area: 4/2;
+        }
+        #build {
+          grid-area: 4/1;
+        }
+        #retry {
+          grid-area: 5/2;
+        }
+        #check {
+          grid-area: 5/1;
+        }
+        #send {
+          grid-area: 6/1;
+        }
+        #view {
+          grid-area: 7/1;
+        }
+        #state {
+          grid-area: 7/2;
+        }
+        #control {
+          grid-area: 6/2;
+        }
+        #guide,
+        #lib {
+          text-align: center;
+          padding: 9px 5px;
+        }
+        .node {
+          font-size: 13px;
+          padding: 9px 4px;
+        }
+        .node small {
+          font-size: 11.5px;
+        }
+        .code {
+          font-size: 12px;
+        }
+        button {
+          padding: 6px 10px;
+          font-size: 13px;
+        }
+        aside {
+          display: block;
+        }
+        aside b {
+          display: block;
+          margin-bottom: 4px;
+        }
+      }
+      @media (pointer: coarse) {
+        button {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="architecture">
+      <header>
+        <nav aria-label="Trace an answer">
+          <button aria-pressed="true">Interactive</button>
+          <button aria-pressed="false">Text only</button>
+          <button aria-pressed="false">Preview error</button>
+        </nav>
+        <div class="key"><span>T3 today</span><span>To build</span></div>
+      </header>
+      <div id="map">
+        <svg aria-hidden="true">
+          <defs>
+            <marker
+              id="tip"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+              refX="8"
+              refY="5"
+              markerWidth="10"
+              markerHeight="10"
+            >
+              <path
+                d="M2 1L8 5L2 9"
+                stroke="context-stroke"
+                fill="none"
+                stroke-width="1.5"
+              />
+            </marker>
+          </defs>
+          <g></g>
+        </svg>
+        <div id="ask" class="node">
+          Your question<small>Chat context</small>
+        </div>
+        <div id="guide" class="node" data-plan>
+          <b class="code">SKILL.md</b
+          ><small>When to use UI<br />Examples and limits</small>
+        </div>
+        <div id="agent" class="node">
+          T3 agent<small>Choose a format</small>
+        </div>
+        <div id="text" class="node">Text answer<small>Markdown</small></div>
+        <div id="lib" class="node" data-plan>
+          Component library<small
+            >Theme and layout<br />Plots and controls</small
+          >
+        </div>
+        <div id="build" class="node" data-plan>
+          Local builder<small
+            >Data + view + events<br />Self-contained HTML</small
+          >
+        </div>
+        <div id="check" class="node">
+          <span class="code">html_preview</span
+          ><small>Width, theme, errors</small>
+        </div>
+        <div id="retry" class="node" data-plan>
+          Agent revises<small>Retry or use text</small>
+        </div>
+        <div id="send" class="node">
+          <span class="code">html_render</span><small>Insert into chat</small>
+        </div>
+        <div id="view" class="node">
+          Inline view<small>Isolated frame</small>
+        </div>
+        <div id="control" class="node">
+          Interaction<small>Click or drag</small>
+        </div>
+        <div id="state" class="node" data-plan>
+          Local state<small>Recompute and redraw</small>
+        </div>
+      </div>
+      <aside aria-live="polite">
+        <b id="example"></b><span id="result"></span>
+      </aside>
+    </main>
+    <script>
+      const root = document.getElementById("architecture");
+      const map = root.querySelector("#map");
+      const buttons = [...root.querySelectorAll("button")];
+      const scenarios = [
+        [
+          "Why do star trails curve?",
+          "The slider changes exposure. The view redraws locally without calling the model.",
+        ],
+        [
+          "What is UTC?",
+          "The agent answers in text. The builder and both rendering tools stay idle.",
+        ],
+        [
+          "The chart overflows",
+          "The agent adjusts the layout and previews again. If the preview still fails, it sends a text answer.",
+        ],
+      ];
+      const common = ["ask", "agent", "guide"];
+      const routes = [
+        [
+          ...common,
+          "lib",
+          "build",
+          "check",
+          "send",
+          "view",
+          "control",
+          "state",
+        ],
+        [...common, "text"],
+        [...common, "lib", "build", "check", "retry", "text"],
+      ];
+      let route = 0;
+      function draw() {
+        const active = routes[route];
+        const mobile = matchMedia("(max-width:580px)").matches;
+        const canvas = map.querySelector("svg g");
+        canvas.replaceChildren();
+        const nodes = {};
+        for (const el of map.querySelectorAll(".node")) {
+          el.classList.toggle("idle", !active.includes(el.id));
+          const x = el.offsetLeft,
+            y = el.offsetTop,
+            w = el.offsetWidth,
+            h = el.offsetHeight;
+          nodes[el.id] = {
+            x,
+            y,
+            r: x + w,
+            b: y + h,
+            c: x + w / 2,
+            m: y + h / 2,
+          };
+        }
+        function edge(a, b, d, enabled = true) {
+          const path = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path",
+          );
+          const on = enabled && active.includes(a) && active.includes(b);
+          path.setAttribute("d", d);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", on ? "var(--route)" : "var(--passive)");
+          path.setAttribute("stroke-width", on ? "1.6" : "1.1");
+          if (!on) path.setAttribute("stroke-dasharray", "3 3");
+          path.setAttribute("marker-end", "url(#tip)");
+          canvas.append(path);
+        }
+        function across(a, b, y = 0) {
+          const from = nodes[a],
+            to = nodes[b];
+          edge(
+            a,
+            b,
+            from.c < to.c
+              ? `M${from.r + 4},${from.m + y} H${to.x - 5}`
+              : `M${from.x - 4},${from.m + y} H${to.r + 5}`,
+          );
+        }
+        function down(a, b) {
+          const from = nodes[a],
+            to = nodes[b];
+          edge(a, b, `M${from.c},${from.b + 4} V${to.y - 5}`);
+        }
+        const { agent, text, build, retry } = nodes;
+        down("ask", "agent");
+        across("guide", "agent");
+        if (mobile) {
+          edge(
+            "agent",
+            "text",
+            `M${agent.c + 16},${agent.b + 4} V${text.m} H${text.x - 5}`,
+            route === 1,
+          );
+          edge(
+            "retry",
+            "text",
+            `M${retry.r + 3},${retry.m} H${retry.r + 11} V${text.m} H${text.r + 4}`,
+          );
+        } else {
+          edge(
+            "agent",
+            "text",
+            `M${agent.r + 4},${agent.m} H${text.x - 5}`,
+            route === 1,
+          );
+        }
+        down("agent", "build");
+        across("lib", "build");
+        down("build", "check");
+        across("check", "retry");
+        const lane = build.r + (retry.x - build.r) * 0.5;
+        edge(
+          "retry",
+          "build",
+          `M${retry.c - 12},${retry.y - 4} V${retry.y - 13} H${lane} V${build.m + 13} H${build.r + 5}`,
+        );
+        if (!mobile)
+          edge(
+            "retry",
+            "text",
+            `M${retry.c + 12},${retry.y - 4} V${text.b + 5}`,
+          );
+        down("check", "send");
+        down("send", "view");
+        if (mobile)
+          edge(
+            "control",
+            "view",
+            `M${nodes.control.c},${nodes.control.b + 3} V${nodes.control.b + 12} H${nodes.view.c + 34} V${nodes.view.y - 4}`,
+          );
+        else across("control", "view");
+        across("view", "state", -6);
+        across("state", "view", 6);
+      }
+      function select(i) {
+        route = i;
+        buttons.forEach((button, index) =>
+          button.setAttribute("aria-pressed", index === i),
+        );
+        root.querySelector("#example").textContent = scenarios[i][0];
+        root.querySelector("#result").textContent = scenarios[i][1];
+        draw();
+      }
+      buttons.forEach((button, i) => (button.onclick = () => select(i)));
+      new ResizeObserver(draw).observe(map);
+      select(0);
+    </script>
+  </body>
+</html>

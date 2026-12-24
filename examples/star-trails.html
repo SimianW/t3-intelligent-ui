@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <title>Why star trails curve</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 728px;
+      color: var(--foreground, CanvasText);
+      font: 14px/1.5 var(--font-sans, system-ui);
+    }
+    #trails {
+      font-variant-numeric: tabular-nums;
+      display: grid;
+      gap: 10px;
+    }
+    #trails strong {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    #trails canvas {
+      width: 100%;
+      height: 238px;
+      display: block;
+      border-radius: var(--radius, 12px);
+    }
+    #trails label {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      align-items: baseline;
+    }
+    #trails output {
+      font-weight: 550;
+    }
+    #trails input {
+      display: block;
+      margin: 0;
+      width: 100%;
+      accent-color: var(--foreground, CanvasText);
+      height: 32px;
+    }
+    #trails small {
+      color: var(--muted-foreground, GrayText);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #trails section {
+      display: grid;
+      gap: 0;
+    }
+    @media (max-width: 420px) {
+      #trails canvas {
+        height: 216px;
+      }
+      #trails label {
+        font-size: 13px;
+      }
+    }
+    @media (pointer: coarse) {
+      #trails input {
+        height: 44px;
+      }
+    }
+  </style>
+  <div id="trails">
+    <strong>As Earth turns, a long exposure traces stars in arcs.</strong>
+    <canvas
+      role="img"
+      aria-label="Simulated star trails circling the north celestial pole as seen from a fixed camera."
+    ></canvas>
+    <section>
+      <label for="minutes"
+        ><span>Exposure · <output id="duration"></output></span
+        ><span aria-live="polite">Rotation ≈ <output id="angle"></output></span
+      ></label>
+      <input
+        class="form-range"
+        type="range"
+        id="minutes"
+        min="0"
+        max="360"
+        step="5"
+        value="120"
+        aria-label="Exposure time"
+      />
+      <small><span>Instant</span><span>3 h</span><span>6 h</span></small>
+    </section>
+    <small>NCP marks the north celestial pole. The stars are simulated.</small>
+  </div>
+  <script>
+    const root = document.getElementById("trails"),
+      canvas = root.querySelector("canvas"),
+      slider = root.querySelector("input"),
+      ctx = canvas.getContext("2d");
+    function draw() {
+      const minutes = +slider.value,
+        hours = Math.floor(minutes / 60),
+        rest = minutes % 60;
+      const duration =
+        (hours ? hours + " h" : "") + (rest ? " " + rest + " min" : "") ||
+        "Instant";
+      const siderealDayMinutes = 1436.07;
+      const degrees = (minutes * 360) / siderealDayMinutes;
+      root.querySelector("#duration").textContent = duration;
+      slider.setAttribute("aria-valuetext", duration);
+      root.querySelector("#angle").textContent = degrees.toFixed(1) + "°";
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight,
+        d = devicePixelRatio;
+      canvas.width = Math.round(w * d);
+      canvas.height = Math.round(h * d);
+      ctx.scale(d, d);
+      const x = w * 0.46,
+        y = h * 0.413;
+      let seed = 74;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      for (const [p, c] of [
+        [0, "#08152d"],
+        [0.56, "#16365b"],
+        [0.79, "#3b6685"],
+        [0.96, "#efb38d"],
+      ])
+        sky.addColorStop(p, c);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineCap = "round";
+      for (let i = 0; i < 480; i++) {
+        const r = 15 + rand() ** 0.82 * 400,
+          a = rand() * 2 * Math.PI,
+          s = rand() ** 4,
+          alpha = 0.17 + s * 0.73;
+        ctx.strokeStyle = rand() < 0.17 ? "#ffd7a0" : "#ceebff";
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 0.48 + s * 0.8;
+        ctx.beginPath();
+        ctx.arc(
+          x,
+          y,
+          r,
+          a,
+          a - Math.max(0.6 / r, (degrees * Math.PI) / 180),
+          true,
+        );
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      function ridge(base, amp, color, phase) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i <= w; i += 1) {
+          const u = i / w;
+          ctx.lineTo(
+            i,
+            h *
+              (base -
+                amp *
+                  (Math.sin(u * 7 + phase) +
+                    0.52 * Math.cos(17 * u + phase) +
+                    0.19 * Math.sin(47 * u) +
+                    0.12 * Math.sin(93 * u + phase)) +
+                rand() * 0.013),
+          );
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ridge(0.82, 0.068, "#264362", 1.2);
+      ridge(0.89, 0.06, "#112942", 2);
+      ridge(0.963, 0.07, "#081529", 0.6);
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(x, y, 2.1, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffffa8";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y - 4);
+      ctx.lineTo(x + 24, y - 24);
+      ctx.lineTo(x + 34, y - 24);
+      ctx.stroke();
+      ctx.fillStyle = "#0b203edb";
+      ctx.beginPath();
+      ctx.roundRect(x + 34, y - 36, 40, 23, 6);
+      ctx.fill();
+      ctx.fillStyle = "#f5faff";
+      ctx.font = "12px system-ui";
+      ctx.fillText("NCP", x + 41, y - 20);
+    }
+    slider.oninput = draw;
+    new ResizeObserver(draw).observe(canvas);
+    draw();
+  </script>
+</html>
