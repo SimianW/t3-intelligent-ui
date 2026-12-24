@@ -575,6 +575,7 @@ details[open] > summary {
 }
 
 .module button span {
+  overflow-wrap: break-word;
   font: 600 13px/1.4 var(--font-mono, ui-monospace, monospace);
 }
 

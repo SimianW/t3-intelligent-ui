@@ -92,7 +92,8 @@ function modules(options, width) {
       const chip = el(
         "button",
         { type: "button", title: file.about },
-        el("span", {}, file.id),
+        // The box already names the folder.
+        el("span", {}, file.id.replace(`${group.name}/`, "")),
       );
       if (file.about) chip.append(el("small", {}, file.about));
       const calls = file.uses.filter((e) => !e.dash);
@@ -108,13 +109,13 @@ function modules(options, width) {
             "→ " + [...new Set(calls.map((e) => e.to.id.split("/").pop()))].join(", "),
           ),
         );
-      chip.setAttribute("aria-pressed", String(file === chosen));
+      chip.setAttribute("aria-pressed", String(file === chosen && !route));
       const paint = marks.get(file);
       if (paint) {
         chip.style.background = tint(paint, 20);
         chip.style.borderColor = paint;
       }
-      if (file === chosen) chip.classList.add("chosen");
+      if (file === chosen && !route) chip.classList.add("chosen");
       if (route) {
         if (!steps.has(file)) chip.classList.add("quiet");
         else {
@@ -127,7 +128,7 @@ function modules(options, width) {
         if (!near && !paint && !reach.has(file)) chip.classList.add("quiet");
       }
       chip.addEventListener("click", () =>
-        state.set({ ...state.value, route: undefined, open: file === chosen ? null : file.id }),
+        state.set({ ...state.value, route: undefined, open: file === chosen && !route ? null : file.id }),
       );
       chips.set(file, chip);
       box.append(chip);
