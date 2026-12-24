@@ -18,6 +18,6 @@ JSON
 
 The script prints what each photo shows and lists every MISSING item with the reason. Fix the title or search the web, then run it once more. Leave an item without a photo in the text rather than show a stand-in.
 
-Preview the printed `view.html` and look at every photo. Is it the thing named, and does it show the trait the note mentions? Change a note its photo does not show. Replace a wrong, unclear or distressing photo. Then `html_render` it with a title and its contentHeight. If photos keep failing, answer in text.
+Preview the printed `view.html` and look at every photo. Is it the thing named, and does it show the trait the note mentions? Change a note its photo does not show. Replace a wrong, unclear or distressing photo. Then `html_render` it with a title and `height` 2000, so that the frame fits it on every screen. If photos keep failing, answer in text.
 
 Look up facts you are not sure of before you write them, above all prices, dates, sizes and anything recent, and link the pages you used in the reply. The reply answers the question on its own in a few sentences. Do not repeat the cards. A choice needs a recommendation, not only a gallery.

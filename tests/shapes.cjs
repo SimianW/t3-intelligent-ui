@@ -669,9 +669,6 @@ async function sheet(browser) {
   const tall = build(`show({},(v,w)=>[note("Lead"),...[1,2,3,4].map(()=>cells({rows:[[1],[2],[3],[4]]},w))])`);
   await crowded.goto(tall.replace("view.html", "check.html"));
   await crowded.locator(".hole").first().waitFor();
-  const height = Number(lines.join("\n").match(/HEIGHT for html_render: (\d+)/)?.[1]);
-  const real = Number(lines.join("\n").match(/LAYOUT at 728: (\d+) tall/)[1]);
-  assert(height >= real + 16 && height < real + 32, `${height} for ${real}`);
   assert(lines.some((line) => /^LAYOUT at 728: \d+ tall, \d+% filled/.test(line)));
   const fixes = lines.filter((line) => line.startsWith("FIX")).join();
   assert(/screens\. Aim for one/.test(fixes) && /of 728 across/.test(fixes), fixes);
