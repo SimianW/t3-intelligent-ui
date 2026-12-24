@@ -37,6 +37,7 @@ body {
 
 .view > svg {
   display: block;
+  margin-inline: auto;
   max-width: 100%;
 }
 

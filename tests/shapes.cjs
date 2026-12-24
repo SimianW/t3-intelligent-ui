@@ -407,6 +407,19 @@ const cases = {
     assert.equal(await page.locator(".module button").count(), 14);
     assert(board.height < (page.viewportSize().width < 480 ? 620 : 400), String(board.height));
   },
+  async "panels with trees survive a change of window width"(open) {
+    const page = await open(
+      `show({n:range("n",0,1,1,0)},({n},w)=>panels(w,["A",w=>[tree({heap:[9,7,8+n]},w)]],["B",w=>[tree({heap:[5,4,3]},w)]]))`,
+    );
+    const before = page.viewportSize();
+    for (const width of [360, 900, before.width]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(80);
+      await page.getByRole("slider").press("End");
+      assert.equal(await page.locator(".panel svg").count(), 2);
+      assert.equal(await page.getByRole("alert").count(), 0, `at ${width}`);
+    }
+  },
 };
 
 async function sheet(browser) {

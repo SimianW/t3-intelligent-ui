@@ -514,16 +514,19 @@ const {
       );
     const board = el("div", { className: "panels" });
     board.style.gap = `${GAP}px`;
+    const chosen = kit.keep(null);
+    const now = scope.next;
     if (!side) {
       board.append(...draw(parts.map(() => width)));
       return board;
     }
+    const makeup = (panel) =>
+      [...panel.children].map((node) => node.tagName + (node.getAttribute("class") ?? "")).join();
+    const alike = (cards) => new Set(cards.map(makeup)).size === 1;
     const split = (weights) => {
       const sum = weights.reduce((a, b) => a + b, 0);
       return weights.map((weight) => (room * weight) / sum);
     };
-    const chosen = kit.keep(null);
-    const now = scope.next;
     let weights = parts.map(({ share }) => share ?? 1);
     if (new Set(weights).size === 1) {
       if (chosen.value?.width !== width) {
@@ -538,6 +541,8 @@ const {
           const widths = split(option);
           const drawn = draw(widths);
           scope.next = now;
+          // Cards built from the same parts are there to be compared, so they stay equal.
+          if (best && alike(drawn)) break;
           drawn.forEach((panel, i) => (panel.style.width = `${widths[i]}px`));
           ruler.replaceChildren(...drawn);
           const heights = drawn.map((panel) => panel.offsetHeight);
@@ -565,6 +570,7 @@ const {
     board.append(...draw(widths));
     // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
     scope.mounted.push(() => {
+      if (alike([...board.children])) return;
       for (const panel of board.children) {
         const drawings = panel.querySelectorAll(":scope > svg");
         if (drawings.length === 1 && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
