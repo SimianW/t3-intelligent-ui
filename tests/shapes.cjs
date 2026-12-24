@@ -429,6 +429,20 @@ const cases = {
     const [plot, code] = await page.locator(".panel > :last-child").evaluateAll((all) => all.map((n) => n.getBoundingClientRect().height));
     assert(Math.abs(plot - code) < 24, `the plot fills its card: ${plot} beside ${code}`);
   },
+  async "plain curves keep their ends and a pole does not flatten the rest"(open) {
+    const top = (page) =>
+      page.evaluate(() => Math.max(...[...document.querySelectorAll(".plot svg text")].map((t) => Number(t.textContent.replace("−", "-"))).filter(Number.isFinite)));
+    let page = await open(`show({},(v,w)=>plot({x:[0,1],lines:[1,2,3,4,5,6].map(c=>({fn:x=>c*x}))},w))`);
+    const cut = await page.evaluate(() => {
+      const inner = document.querySelector(".plot svg svg");
+      const lines = [...inner.querySelectorAll("path")];
+      if (lines.length < 6) return "no lines found";
+      return lines.filter((line) => line.getBBox().y < 0).length;
+    });
+    assert.equal(cut, 0, "every line ends inside the frame");
+    page = await open(`show({},(v,w)=>plot({x:[-1,1],lines:[{fn:x=>1/(x*x)}]},w))`);
+    assert((await top(page)) < 5000);
+  },
 };
 
 async function sheet(browser) {

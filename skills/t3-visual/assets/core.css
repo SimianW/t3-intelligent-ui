@@ -10,7 +10,7 @@
   --c3: color-mix(in oklab, #17905b 80%, var(--ink));
   --c4: color-mix(in oklab, #9656e0 80%, var(--ink));
   --c5: color-mix(in oklab, #d93f78 80%, var(--ink));
-  --c6: color-mix(in oklab, #108b9f 80%, var(--ink));
+  --c6: color-mix(in oklab, #c9a400 80%, var(--ink));
 }
 
 *,

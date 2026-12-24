@@ -1,3 +1,12 @@
+// Leaves out the far ends of a curve only when it shoots off there, as it does beside a pole.
+function settled(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const cut = Math.floor(sorted.length * 0.03);
+  const inner = sorted.slice(cut, sorted.length - cut);
+  const span = (list) => list.at(-1) - list[0];
+  return span(sorted) > 1.7 * span(inner) ? inner : sorted;
+}
+
 function fitted(options) {
   const [lo, hi] = options.x ?? [];
   const near = (at) => at >= lo && at <= hi;
@@ -7,7 +16,7 @@ function fitted(options) {
     if (line.points)
       for (const p of line.points) if (p && near(p[0])) exact.push(p[1]);
     if (line.fn)
-      for (let i = 0; i <= 200; i++) curves.push(line.fn(lo + ((hi - lo) * i) / 200));
+      curves.push(...settled(Array.from({ length: 201 }, (_, i) => line.fn(lo + ((hi - lo) * i) / 200))));
   }
   for (const [at, value] of options.dots ?? []) if (near(at)) exact.push(value);
   for (const bar of options.bars ?? []) exact.push(0, bar[2]);
@@ -15,12 +24,7 @@ function fitted(options) {
     if (typeof area.base !== "function") exact.push(area.base ?? 0);
     if (typeof area.fn === "number") exact.push(area.fn);
   }
-  const sorted = curves.filter(Number.isFinite).sort((a, b) => a - b);
-  const cut = Math.floor(sorted.length * 0.03);
-  const values = [
-    ...exact.filter(Number.isFinite),
-    ...sorted.slice(cut, sorted.length - cut),
-  ];
+  const values = [...exact.filter(Number.isFinite), ...curves];
   if (!values.length) return [-1, 1];
   const [low, high] = [Math.min(...values), Math.max(...values)];
   const room = (high - low || Math.abs(high) || 1) * 0.08;
