@@ -410,6 +410,10 @@ button:focus-visible,
   min-width: 0;
 }
 
+.scroll.more {
+  mask-image: linear-gradient(to left, transparent, #000 36px);
+}
+
 .scroll {
   overflow-x: auto;
 }
@@ -519,9 +523,8 @@ button:focus-visible,
 }
 
 .panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   min-width: 0;
   padding: 11px 14px 14px;
@@ -542,7 +545,9 @@ button:focus-visible,
 }
 
 .panel > svg {
-  margin-inline: auto;
+  flex: none;
+  max-width: 100%;
+  margin: auto;
 }
 
 .panel .stats {

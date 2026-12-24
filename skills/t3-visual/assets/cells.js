@@ -20,7 +20,10 @@ function cells(options, width) {
   );
   const size = Math.max(
     26,
-    Math.min(options.size ?? Math.max(44, widest + 16), (W - side - 2) / count),
+    Math.min(
+      options.size ?? Math.max(rows.length <= 2 && count <= 8 ? 60 : 44, widest + 16),
+      (W - side - 2) / count,
+    ),
   );
   // Words need columns as wide as their own text. Numbers and letters look best as equal squares.
   const wordy = !options.size && widest > 56;

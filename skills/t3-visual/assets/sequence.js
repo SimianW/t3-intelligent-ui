@@ -135,10 +135,11 @@ function sequence(options, width) {
       ),
     );
   }
-  for (const { a, b, i, paint, extra, later, lines, ...row } of rows.slice(0, now)) {
+  for (const { a, b, i, paint, extra, later, lines, ...row } of rows) {
+    const ahead = i >= now;
     const newest = i === now - 1;
     const ink = paint ?? "color-mix(in srgb, var(--ink) 70%, var(--paper))";
-    const group = svg("g", {});
+    const group = svg("g", ahead ? { opacity: 0.22, "aria-hidden": "true" } : {});
     group.append(
       write(String(i + 1), 8, a === b ? row.y + row.h / 2 : row.y, {
         "font-size": 12,
@@ -171,7 +172,7 @@ function sequence(options, width) {
     const x1 = actors[a].x + way * 2;
     const x2 = boxed ? (way > 0 ? box.x - 1 : box.x + box.w + 1) : actors[b].x - way * 2;
     const y2 = later ? levelOf(i + later) : row.y;
-    const flown = Math.min(1, later ? Math.max(0.2, (now - 1 - i) / later) : 1) * (extra.lost ? 0.55 : 1);
+    const flown = Math.min(1, later && !ahead ? Math.max(0.2, (now - 1 - i) / later) : 1) * (extra.lost ? 0.55 : 1);
     const [ex, ey] = [x1 + (x2 - x1) * flown, row.y + (y2 - row.y) * flown];
     const long = Math.hypot(ex - x1, ey - row.y);
     const [ux, uy] = [(ex - x1) / long, (ey - row.y) / long];

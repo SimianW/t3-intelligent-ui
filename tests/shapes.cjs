@@ -362,7 +362,7 @@ const cases = {
   async "messages appear one at a time without moving"(open) {
     const page = await open(fs.readFileSync(__dirname + "/../examples/views/lost-reply.js", "utf8"));
     const drawn = () =>
-      page.locator("svg[role=img] text").evaluateAll((all) =>
+      page.locator("svg[role=img] g:not([aria-hidden]) > text").evaluateAll((all) =>
         Object.fromEntries(all.filter((t) => /^\d$/.test(t.textContent)).map((t) => [t.textContent, t.getAttribute("y")])),
       );
     const seven = await drawn();
@@ -452,8 +452,12 @@ const mistakes = {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const width of [320, 728]) {
-      for (const [name, run] of Object.entries(cases)) {
+    const queue = [320, 728].flatMap((width) =>
+      Object.entries(cases).map(([name, run]) => ({ width, name, run })),
+    );
+    const lane = async () => {
+      for (let next; (next = queue.shift()); ) {
+        const { width, name, run } = next;
         const page = await browser.newPage({ viewport: { width, height: 800 } });
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
@@ -470,7 +474,8 @@ const mistakes = {
         await page.close();
         console.log(width, name);
       }
-    }
+    };
+    await Promise.all([lane(), lane(), lane(), lane()]);
     await sheet(browser);
     for (const [source, message] of Object.entries(mistakes)) {
       const page = await browser.newPage();

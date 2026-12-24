@@ -537,7 +537,11 @@ const {
           const cut = drawn.reduce(
             (total, panel) =>
               total +
-              [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0),
+              [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0) +
+              [...panel.querySelectorAll(".code")].reduce(
+                (t, block) => t + Math.max(0, codeWidth(block) - block.clientWidth),
+                0,
+              ),
             0,
           );
           const price = Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4;
@@ -605,8 +609,10 @@ const {
         [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
       );
       for (const legend of output.querySelectorAll(".legend")) {
-        for (const key of [...legend.children])
+        for (const key of [...legend.children]) {
           if (named.has(key.textContent)) key.remove();
+          named.add(key.textContent);
+        }
         if (!legend.childElementCount) legend.remove();
       }
     }
@@ -667,7 +673,32 @@ const {
       return out;
     }
 
-    function arrange(items) {
+    // Two short drawings in a row, each under its own heading, read better as a pair.
+    function couple(items) {
+      if (width < 560) return items;
+      const limit = (width - 14) / 2 - 30;
+      const small = (node) => node?.matches?.("svg") && Number(node.getAttribute("width")) <= limit;
+      const out = [];
+      for (let i = 0; i < items.length; i++) {
+        const [title, one, next, two] = items.slice(i, i + 4);
+        const heading = (node) => node?.matches?.(".note") && node.textContent.length < 60;
+        if (!heading(title) || !small(one) || !heading(next) || !small(two)) {
+          out.push(items[i]);
+          continue;
+        }
+        const card = (head, drawing) =>
+          el("section", { className: "panel" }, el("h3", {}, ...head.childNodes), drawing);
+        const board = el("div", { className: "panels" }, card(title, one), card(next, two));
+        Object.assign(board.style, { gap: "14px", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" });
+        out.push(board);
+        i += 3;
+      }
+      return out;
+    }
+
+    function arrange(all) {
+      const [lead, ...others] = all;
+      const items = [lead, ...couple(others)];
       const [first, second, ...rest] = items;
       if (!first.matches?.(".note")) return beside(items);
       first.classList.add("lead");
@@ -721,6 +752,12 @@ const {
       );
       settle();
       dropRepeatedNames();
+      for (const box of output.querySelectorAll(".scroll")) {
+        const mark = () =>
+          box.classList.toggle("more", box.scrollLeft + box.clientWidth < box.scrollWidth - 4);
+        box.addEventListener("scroll", mark, { passive: true });
+        mark();
+      }
       for (const run of mounted) run();
       if (focused >= 0)
         output

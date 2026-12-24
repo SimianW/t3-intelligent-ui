@@ -282,8 +282,11 @@ function plot(given, width) {
     return runs;
   }
 
+  const stairs = (points) =>
+    points.flatMap((p, i) => (i ? [[p[0], points[i - 1][1]], p] : [p]));
   const styled = lines.map((line, i) => ({
     ...line,
+    ...(line.step && line.points ? { points: stairs(line.points) } : {}),
     stroke: color(line.color ?? (i % 6) + 1),
   }));
   const edges = dots.filter(
