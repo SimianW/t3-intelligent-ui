@@ -33,7 +33,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `plot({x:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` The y axis fits what is drawn. Pass `y:[lo,hi]` only for a curve with a pole.
 - `plane({x, y, vectors:[[dx,dy,label,color,fromX,fromY]], shapes:[{points,label,color,dash}], lines, dots, circles:[[x,y,r,label,color]], matrix:[[a,b],[c,d]], drag})` equal units, `matrix` bends the grid.
 - `surface({f:(x,y)=>z, x, y, paths:[{points:[[x,y]],label,color}], dots:[[x,y,label]]})` turnable, beside its contour map, so give it the full width.
-- `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col]], at:{name:col}, range:[from,to], heat:true, pick})` For `values`, marks are `[col,color]`.
+- `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col,color]], at:{name:col}, range:[from,to], heat:true, pick})` For `values`, marks are `[col,color]`. A path color paints the arrow into that cell, to tell costly moves from free ones.
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
 - `flow({nodes:[[id,label,detail]], edges:[[from,to,label]], active:[id,id]})` lights one connected route.

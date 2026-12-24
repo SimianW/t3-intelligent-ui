@@ -46,14 +46,18 @@ const {
       .join("");
   }
 
-  // Inline emphasis for prose: **bold** and `code`.
+  // Inline emphasis for prose: **bold** and `code`, which may sit inside bold.
   function rich(text) {
-    return punctuate(String(text))
+    return emphasis(punctuate(String(text)));
+  }
+
+  function emphasis(text) {
+    return text
       .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
       .filter(Boolean)
       .map((part) => {
         if (/^\*\*[^*]+\*\*$/.test(part))
-          return el("strong", {}, part.slice(2, -2));
+          return el("strong", {}, ...emphasis(part.slice(2, -2)));
         if (/^`[^`]+`$/.test(part)) return el("code", {}, part.slice(1, -1));
         return part;
       });

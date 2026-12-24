@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const { spawnSync } = require("node:child_process");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -114,6 +115,21 @@ const cases = {
     assert.equal(await page.locator(".note").innerText(), "1,1");
     await page.keyboard.press("ArrowUp");
     assert.equal(await page.locator(".note").innerText(), "0,1");
+  },
+  async "the shared list example shows both names on one list"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/shared-list.js", "utf8"));
+    const said = page.locator(".note").first();
+    assert.equal(await said.innerText(), "2 lands in the list that a already names.");
+    assert.equal(await said.locator("strong code").innerText(), "a");
+    await page.getByText("bag=None", { exact: true }).click();
+    assert.equal(await said.innerText(), "2 goes into a new list.");
+  },
+  async "the saddle example leaves only from off the ridge"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/saddle.js", "utf8"));
+    const y = () => page.locator("dd").nth(1).innerText();
+    assert.equal(await y(), "1.145");
+    await page.getByText("(1, 0)", { exact: true }).click();
+    assert.equal(await y(), "0");
   },
   async "a control hides where it does nothing"(open) {
     const page = await open(

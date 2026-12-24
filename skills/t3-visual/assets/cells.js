@@ -212,7 +212,7 @@ function cells(options, width) {
         a[1] + uy * trim,
         b[0] - ux * trim,
         b[1] - uy * trim,
-        "var(--ink)",
+        hops[i][2] ? kit.color(hops[i][2]) : "var(--ink)",
         { "stroke-width": 2 },
       ),
     );
