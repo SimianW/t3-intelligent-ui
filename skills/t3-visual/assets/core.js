@@ -652,7 +652,25 @@ const {
           `show control "${key}" must be made by range(), choice(), steps(), point(), text(), cell(), ask() or again()`,
         );
 
-    for (const [key, { land = {}, node, read }] of entries)
+    for (const [key, { land = {}, node, read }] of entries) {
+      // Options that differ in where they put the sliders are named by those numbers. Once a slider moves away, none is chosen.
+      const sliders = Object.entries(land)
+        .map(([target, values]) => ({
+          values,
+          moved: inputs[target],
+          slider: inputs[target]?.resolve ? null : inputs[target]?.node.querySelector("input[type=range]"),
+        }))
+        .filter(({ slider }) => slider);
+      const count = Math.max(0, ...sliders.map(({ values }) => values.length));
+      const places = Array.from({ length: count }, (_, i) => sliders.map(({ values }) => values[i]).join());
+      if (count && new Set(places).size === count)
+        for (const { moved } of sliders)
+          moved.node.addEventListener("input", () =>
+            node.classList.toggle(
+              "left",
+              sliders.some(({ slider, values }) => values[read()] != null && slider.valueAsNumber !== values[read()]),
+            ),
+          );
       for (const [target, values] of Object.entries(land)) {
         const write = inputs[target]?.write;
         if (!write)
@@ -661,13 +679,9 @@ const {
           const value = values[read()];
           if (value != null) write(value);
         });
-        const slider = inputs[target].node.querySelector("input[type=range]");
-        if (slider && new Set(values).size === values.length && !inputs[target].resolve)
-          inputs[target].node.addEventListener("input", () =>
-            node.classList.toggle("left", slider.valueAsNumber !== values[read()]),
-          );
         node.addEventListener("input", () => node.classList.remove("left"));
       }
+    }
 
     const output = el("div", { className: "view" });
     const section = el("section", { className: "visual" }, output);
@@ -813,9 +827,14 @@ const {
       const out = [...items];
       const drawing = (node) => node.matches?.("svg, .stack, .panels, .split, .scroll, .plot, .lanes");
       if (width < 560) {
-        // A phone shows one drawing at a time, so its key comes before it.
-        for (let i = 1; i < out.length; i++)
-          if (out[i].matches?.(".legend") && drawing(out[i - 1])) [out[i - 1], out[i]] = [out[i], out[i - 1]];
+        // A phone shows one drawing at a time, so its key comes first, above the drawings it covers and their titles.
+        for (let i = 1; i < out.length; i++) {
+          if (!out[i].matches?.(".legend") || !drawing(out[i - 1])) continue;
+          let to = i - 1;
+          while (to > 1 && (drawing(out[to - 1]) || out[to - 1].matches?.(".note"))) to--;
+          if (to === 1 && drawing(out[0])) to = 0;
+          out.splice(to, 0, ...out.splice(i, 1));
+        }
         return out;
       }
       if (out.filter(drawing).length > 1) return out;
@@ -1015,7 +1034,7 @@ const {
               ? matrix(value)
               : typeof value === "number"
                 ? kit.number(Number(value.toPrecision(4)))
-                : String(value),
+                : String(value).replace(/^[-−](?=0(\.0*)?$)/, ""),
           ),
         ),
       ),

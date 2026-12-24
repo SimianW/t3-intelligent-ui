@@ -228,6 +228,14 @@ function sequence(options, width) {
     const words = svg("g", later ? { transform: `rotate(${tilt} ${cx} ${cy})` } : {});
     lines.forEach((line, k) =>
       words.append(
+        // A plain ground, or the dashed lifelines show between the letters.
+        svg("rect", {
+          x: cx - textWidth(line, FONT) / 2 - 3,
+          y: cy - (extra.lost ? 14 : 11) - (lines.length - 1 - k) * LINE - 7,
+          width: textWidth(line, FONT) + 6,
+          height: 14,
+          fill: "var(--paper)",
+        }),
         write(line, cx, cy - (extra.lost ? 14 : 11) - (lines.length - 1 - k) * LINE, {
           "font-weight": newest ? 600 : 400,
           stroke: "var(--paper)",

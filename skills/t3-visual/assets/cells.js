@@ -286,7 +286,8 @@ function folded(options, rows, count, fits, width, side) {
     const from = starts.at(-1);
     let cut = Math.min(from + (lines * each >= count ? each : fits), count);
     const border = (c) => rows[0][c] !== rows[0][c - 1];
-    const runs = rows.length > 1 && new Set(rows[0]).size < count / 1.5;
+    const named = rows[0].every((value) => value != null && String(value).trim() !== "");
+    const runs = rows.length > 1 && named && new Set(rows[0]).size < count / 1.5;
     if (runs) for (let c = Math.min(from + fits, count - 1); c > from + 1; c--) if (border(c)) { cut = c; break; }
     if (cut >= count) break;
     starts.push(cut);

@@ -228,7 +228,9 @@ function network(options, width) {
   const crowding = (box) => {
     let price = Math.max(0, 2 - box[0], box[2] - W + 2) * 40;
     for (const other of taken) price += 2 * clash(box, other);
-    for (const p of inks) if (inside(p, box)) price += 20;
+    // Lines and arrowheads have width, so touching the edge of the words counts too.
+    const near = [box[0] - 5, box[1] - 4, box[2] + 5, box[3] + 4];
+    for (const p of inks) price += inside(p, box) ? 20 : inside(p, near) ? 9 : 0;
     return price;
   };
   const cheapest = (list) => list.reduce((best, next) => (next.price < best.price ? next : best));

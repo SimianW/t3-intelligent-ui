@@ -489,6 +489,34 @@ const cases = {
     await page.getByRole("slider").press("End");
     assert.deepEqual(await absent(), []);
   },
+  async "options sharing one slider value still step back when a slider moves"(open) {
+    const page = await open(
+      `show({c:choice("case",["a","b","c"],0,{p:[1,2,2],q:[3,3,4]}),p:range("p",0,5,1,1),q:range("q",0,5,1,3)},()=>note("x"))`,
+    );
+    const left = () => page.locator(".left").count();
+    assert.equal(await left(), 0);
+    await page.getByRole("slider").first().press("ArrowRight");
+    assert.equal(await left(), 1);
+    await page.getByRole("slider").first().press("ArrowLeft");
+    assert.equal(await left(), 0);
+    await page.getByRole("slider").first().press("ArrowRight");
+    await page.getByText("c", { exact: true }).click();
+    assert.equal(await left(), 0);
+  },
+  async "a key never comes between a title and its drawing"(open) {
+    const page = await open(
+      `show({},(v,w)=>[note("Lead"),note("One"),cells({values:[1],marks:[[0,1]]},w),note("Two"),cells({values:[2],marks:[[0,2]]},w),legend([["a",1],["b",2]])])`,
+    );
+    const kinds = await page.locator(".view").evaluate((view) =>
+      [...view.children].map((n) => (n.matches(".legend") ? "key" : n.matches(".note") ? n.textContent : "drawing")),
+    );
+    if (page.viewportSize().width < 480) assert.deepEqual(kinds, ["Lead", "key", "One", "drawing", "Two", "drawing"]);
+    else assert.notEqual(kinds[kinds.indexOf("Two") + 1], "key");
+  },
+  async "a rounded zero has no minus sign"(open) {
+    const page = await open(`show({},()=>[note("x"),stats([["term",(-0.0001).toFixed(3)],["other","-0.500"]])])`);
+    assert.deepEqual(await page.locator(".stats dd").allTextContents(), ["0.000", "-0.500"]);
+  },
 };
 
 async function sheet(browser) {
