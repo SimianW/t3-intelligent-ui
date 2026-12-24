@@ -154,7 +154,7 @@ function surface(options, width) {
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,
-              "stroke-width": 3 + 3 * (paths.length - 1 - n),
+              "stroke-width": 3 + 1.5 * (paths.length - 1 - n),
               "stroke-linecap": "round",
             }),
           ]);
@@ -333,7 +333,7 @@ function surface(options, width) {
           d: points.map(([a, b], k) => `${k ? "L" : "M"}${px(a)} ${py(b)}`).join(""),
           fill: "none",
           stroke: paint,
-          "stroke-width": 2.5 + 3 * (paths.length - 1 - n),
+          "stroke-width": 2.5 + 1.5 * (paths.length - 1 - n),
           "stroke-linejoin": "round",
         }),
       );

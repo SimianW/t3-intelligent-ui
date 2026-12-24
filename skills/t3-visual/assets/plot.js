@@ -29,8 +29,19 @@ function fitted(options) {
   return [low === 0 ? 0 : low - room, high + room];
 }
 
+// A given range still grows to hold every marked point.
+function stretched({ x, y, dots = [] }) {
+  const [low, high] = y;
+  const marked = dots
+    .filter(([at, value]) => at >= x?.[0] && at <= x[1] && Number.isFinite(value))
+    .map((dot) => dot[1]);
+  const [min, max] = [Math.min(low, ...marked), Math.max(high, ...marked)];
+  const room = (max - min) * 0.08;
+  return [min < low ? min - room : low, max > high ? max + room : high];
+}
+
 function plot(given, width) {
-  const options = given.y ? given : { ...given, y: fitted(given) };
+  const options = { ...given, y: given.y ? stretched(given) : fitted(given) };
   const { lines = [], dots = [], bars = [], areas = [], xLabel, yLabel } = options;
   const FONT = "12px system-ui, sans-serif";
   const pen = document.createElement("canvas").getContext("2d");

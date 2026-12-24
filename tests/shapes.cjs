@@ -134,6 +134,14 @@ const cases = {
     const [a, b] = [await one.boundingBox(), await two.boundingBox()];
     assert((await top("Heading")) >= a.y + a.height && (await top("Heading")) < b.y);
   },
+  async "a given range still holds the marked point"(open) {
+    const page = await open(
+      `show({},(v,w)=>plot({x:[0,10],y:[-4,4],lines:[{points:[[0,0],[9,30]]}],dots:[[9,30,"now"]]},w))`,
+    );
+    const box = await page.locator("svg[role=img]").boundingBox();
+    const dot = await page.locator("svg circle").boundingBox();
+    assert(dot.y >= box.y && dot.y + dot.height <= box.y + box.height);
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,
