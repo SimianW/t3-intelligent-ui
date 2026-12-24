@@ -165,7 +165,8 @@ body {
 .spot {
   position: absolute;
   z-index: 3;
-  top: 21px;
+  /* Clear of the knob, which is larger on touch screens. */
+  top: calc(50% + var(--knob) / 2 + 1px);
   left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--stop));
   padding: 1px 4px;
   border: 0;
@@ -196,6 +197,23 @@ body {
 
 .spot.on {
   font-weight: 600;
+}
+
+.spot.on::before {
+  visibility: hidden;
+}
+
+.spot.bare {
+  color: transparent;
+}
+
+.own-line {
+  flex-wrap: wrap;
+}
+
+.own-line > label {
+  flex: 1 0 100%;
+  max-width: 100%;
 }
 
 .rail i {
@@ -808,6 +826,21 @@ button:focus-visible,
     height: 44px;
   }
 
+  .own-line {
+    row-gap: 0;
+  }
+
+  .spot::after {
+    position: absolute;
+    inset: -3px -2px -10px;
+    content: "";
+  }
+
+  /* A tap leaves the focus on the option, and its ring beside the border reads as an error. */
+  .choice input:focus-visible + span {
+    outline: none;
+  }
+
   input[type="range"]::-webkit-slider-thumb {
     width: 22px;
     height: 22px;
@@ -1082,4 +1115,14 @@ details[open] > summary {
 .crowd-rows svg {
   display: block;
   max-width: 100%;
+}
+
+/* Room kept for taller steps stays at the bottom instead of spreading the rows. */
+.visual,
+.view {
+  align-content: start;
+}
+
+.visual:has(> .controls) {
+  grid-template-rows: auto 1fr;
 }

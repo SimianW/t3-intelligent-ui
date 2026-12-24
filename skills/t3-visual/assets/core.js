@@ -999,23 +999,46 @@ const {
       output.addEventListener("pointercancel", end);
     });
 
-    // Marks close to each other move their names apart. The ticks stay where the values are.
+    // Marks close to each other move their names apart, within the line. The ticks stay where the values are.
     function spreadSpots() {
       for (const line of section.querySelectorAll(".spotted .rail")) {
-        const spots = [...line.querySelectorAll(".spot")].map((node) => {
-          const at = 8 + (line.clientWidth - 16) * Number(node.style.getPropertyValue("--stop"));
-          return { node, at, x: at, half: kit.textWidth(node.textContent, "600 11px system-ui") / 2 + 4 };
-        });
-        spots.sort((a, b) => a.at - b.at);
-        for (let pass = 0; pass < 12; pass++)
-          for (let i = 1; i < spots.length; i++) {
-            const [a, b] = [spots[i - 1], spots[i]];
+        const control = line.closest(".control");
+        const spots = [...line.querySelectorAll(".spot")]
+          .map((node) => ({
+            node,
+            stop: Number(node.style.getPropertyValue("--stop")),
+            half: kit.textWidth(node.textContent, "600 11px system-ui") / 2 + 4,
+          }))
+          .sort((a, b) => a.stop - b.stop);
+        const need = (list) => list.reduce((sum, { half }) => sum + 2 * half, 0);
+        // On a phone the slider takes the whole line when its marks need the room.
+        control.classList.remove("own-line");
+        control.classList.toggle("own-line", width < 480 && need(spots) > line.clientWidth);
+        const long = line.clientWidth;
+        const knob = parseFloat(getComputedStyle(line).getPropertyValue("--knob")) || 16;
+        for (const spot of spots) {
+          spot.at = spot.x = knob / 2 + (long - knob) * spot.stop;
+          spot.node.classList.remove("bare");
+        }
+        const shown = [...spots];
+        while (shown.length > 2 && need(shown) > long + 8) {
+          // Still too many: the mark closest to its neighbors keeps its tick and loses its name.
+          let tight = 1;
+          const span = (k) => shown[k + 1].at - shown[k - 1].at;
+          for (let k = 2; k < shown.length - 1; k++) if (span(k) < span(tight)) tight = k;
+          shown.splice(tight, 1)[0].node.classList.add("bare");
+        }
+        for (let pass = 0; pass < 24; pass++) {
+          for (let k = 1; k < shown.length; k++) {
+            const [a, b] = [shown[k - 1], shown[k]];
             const lap = a.x + a.half - (b.x - b.half);
             if (lap > 0) {
               a.x -= lap / 2;
               b.x += lap / 2;
             }
           }
+          for (const spot of shown) spot.x = Math.max(spot.half - 4, Math.min(long - spot.half + 4, spot.x));
+        }
         for (const { node, at, x } of spots) node.style.setProperty("--shift", `${(x - at).toFixed(1)}px`);
       }
     }

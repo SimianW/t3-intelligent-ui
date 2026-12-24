@@ -649,7 +649,54 @@ const cases = {
     await page.getByRole("slider").press("End");
     assert.equal(await tall(), first);
   },
+  async "room for taller steps stays at the bottom"(open) {
+    const page = await open(
+      `show({n:range("n",0,5,1,0)},({n},w)=>[note("Lead"),stats([["n",n]]),cells({rows:Array.from({length:n+1},()=>[1,2])},w)])`,
+    );
+    const gaps = () =>
+      page.evaluate(() => {
+        const box = (q) => document.querySelector(q).getBoundingClientRect();
+        return [box(".lead, .headline, .note").top - box(".controls").bottom, box(".visual").bottom - box(".view svg").bottom];
+      });
+    const [between, below] = await gaps();
+    await page.getByRole("slider").press("End");
+    const [tight] = await gaps();
+    assert(Math.abs(between - tight) < 2, `${between} against ${tight}`);
+    assert(below > 100, `${below} below`);
+  },
 };
+
+async function touch(browser) {
+  const context = await browser.newContext({ viewport: { width: 344, height: 700 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const view = build(
+    `show({p:choice("Share",["60%","90%"],0),n:range("Games in total",10,200,10,80,[10,20,40,80,100,160])},({n})=>note("n "+n))`,
+  );
+  await page.goto(view);
+  const shape = await page.evaluate(() => {
+    const box = (node) => node.getBoundingClientRect();
+    const line = box(document.querySelector(".rail"));
+    return {
+      coarse: matchMedia("(pointer: coarse)").matches,
+      line: [line.left, line.right, (line.top + line.bottom) / 2],
+      label: box(document.querySelector(".range label")).bottom,
+      control: box(document.querySelector(".range")).bottom,
+      spots: [...document.querySelectorAll(".spot")].map((n) => ({ l: box(n).left, r: box(n).right, t: box(n).top, b: box(n).bottom })),
+    };
+  });
+  assert(shape.coarse);
+  const [left, right, middle] = shape.line;
+  shape.spots.forEach((spot, i) => {
+    assert(spot.t >= middle + 11, "a mark stays below the knob");
+    assert(spot.l >= left - 5 && spot.r <= right + 5, "a mark stays within the line");
+    assert(spot.t >= shape.label && spot.b <= shape.control + 1, "a mark meets neither the label nor the next control");
+    if (i) assert(spot.l >= shape.spots[i - 1].r - 3, "marks stay apart");
+  });
+  await page.locator(".spot", { hasText: "160" }).tap();
+  assert.equal(await page.locator(".note").textContent(), "n 160");
+  await context.close();
+  console.log("slider marks fit a touch screen");
+}
 
 async function sheet(browser) {
   const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
@@ -755,6 +802,7 @@ const mistakes = {
       }
     };
     await Promise.all([lane(), lane(), lane(), lane()]);
+    await touch(browser);
     await sheet(browser);
     for (const [source, message] of Object.entries(mistakes)) {
       const page = await browser.newPage();
