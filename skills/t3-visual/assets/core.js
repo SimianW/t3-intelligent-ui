@@ -9,6 +9,7 @@ const {
   random,
   split,
   pair,
+  legend,
   note,
   stats,
   code,
@@ -459,6 +460,16 @@ const {
     return el("p", { className: "note" }, ...rich(text));
   }
 
+  function legend(rows) {
+    return kit.legend(
+      rows.map(([label, value]) => ({
+        label,
+        color: kit.color(value, "legend: color"),
+        dot: true,
+      })),
+    );
+  }
+
   function stats(rows) {
     return el(
       "dl",
@@ -732,6 +743,7 @@ const {
     random,
     split,
     pair,
+    legend,
     note,
     stats,
     code,

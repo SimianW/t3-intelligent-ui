@@ -3,13 +3,13 @@ name: t3-visual
 description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
 ---
 
-First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One figure beats two. Then hold it to these:
+First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One figure usually beats three. Then hold it to these:
 
 - **Their own case.** Do not only replay the given input. Let the reader switch to an input that behaves, and to one that takes the other branch.
 - **One set of numbers.** Every number and claim in the reply can be seen or set in the figure. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
-- **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values.
-- **Follow it to the end.** No control position may leave the picture unchanged, stale or off the edge. Captions change with the state.
-- **One phone screen.** Controls, figure and caption fit 360 by 640. Step through rounds instead of stacking them. Show each value once, in the figure, a stat or the caption. Fit the axes to what moves, not to round numbers. Set text beside a narrow grid with `split`.
+- **No skipped step.** One frame per change where they guessed wrong. Merge the bookkeeping around it. At a choice, show the options not taken with their values.
+- **Leave a trail.** Nobody should have to remember the previous position. Keep both sides of a comparison in view at the same step, and keep earlier states too: finished rounds, a faint path, a value plotted over the steps, a growing list of operations. Code stays whole, with the current line lit.
+- **Follow it to the end.** No control position may leave the picture unchanged, stale or off the edge. Axes hold still while a control moves and fit what moves. Captions change with the state.
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. Preview the printed path, look at it, fix what is wrong, then `html_render` it with a title and the preview's contentHeight. If building keeps failing, answer in text.
 
@@ -33,12 +33,12 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
 - `flow({nodes:[[id,label,detail]], edges:[[from,to,label]], active:[id,id]})` lights one connected route.
-- `modules({groups:[[folder,[[file,about,source]]]], edges:[[user,used,label]], marks:{file:color}, open:file})` click a file for its links and source.
+- `modules({groups:[[folder,[[file,about,source]]]], edges:[[user,used,label,dashed]], routes:[[name,[file,file]]], marks:{file:color}, open:file})` numbers the files along a named route. A click shows a file's links and source.
 - `tracks({x:[0,10], unit, rows:[[name,[[start,end,label,color]]]], at})` intervals on one clock.
 - `bars({items:[[label,value,color]], unit, share:true})` For parts, value is `[[name,amount,color]]`.
 - `crowd({groups:[[label,count,color]]})` one dot per case.
-- `code(source,[lines])`, `stats([[label,value]])`, `note(text)`, `split(w, w=>left, w=>right)` stacks on phones, `pair(…)` never does.
+- `code(source,[lines])`, `stats([[label,value]])`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 
-The reply must stand alone without the figure: answer first, then the reason, then what to try in the figure and what that shows. Name each preset you added. Cut every table and list the figure already shows, and give side findings one line.
+The reply must stand alone without the figure: answer first, then the reason, then what to try in the figure and what each preset shows. Cut every table and list the figure already shows. Give side findings one line each.
