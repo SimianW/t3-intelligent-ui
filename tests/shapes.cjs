@@ -637,6 +637,13 @@ async function sheet(browser) {
   await crowded.locator("#sheet").waitFor();
   assert(lines.some((line) => /83% of a grid or chart is blank/.test(line)), lines.join());
   lines.length = 0;
+  const hollow = build(
+    `show({},(v,w)=>[note("Lead"),panels(w,["Code",w=>[code("a = 1")]],["Table",w=>[cells({rows:[[1,2],[3,4],[5,6],[7,8]]},w)]])])`,
+  );
+  await crowded.goto(hollow.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => /the lower \d+ of panel "Code" is blank/.test(line)), lines.join());
+  lines.length = 0;
   const heavy = build(
     `show(Object.fromEntries([1,2,3].map((n)=>["c"+n,choice("Which case "+n,["the first long option","the second long option","the third one"])])),(v,w)=>[note(JSON.stringify(v)),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`,
   );

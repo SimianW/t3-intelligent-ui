@@ -105,11 +105,11 @@ function survey(app) {
   // A centered drawing splits its spare room in two, so no single gap looks large. Judge the row as a whole.
   const lonely = [...(view?.children ?? [])].filter((node) => {
     const box = node.getBoundingClientRect();
-    return node.matches("svg") && box.height > 90 && box.width < WIDE * 0.62;
+    return node.matches("svg") && box.height > 60 && box.width < WIDE * 0.62;
   });
   for (const node of lonely) {
     const [l, t, r, b] = place(node.getBoundingClientRect()).map(Math.round);
-    advice.push(`${nameOf(node)} uses ${r - l} of ${WIDE} across for ${b - t} of height. Put it beside another block in panels.`);
+    advice.push(`${nameOf(node)} uses ${r - l} of ${WIDE} across for ${b - t} of height. Put it into the panel it belongs to, or beside another block in panels.`);
     if (!holes.some((hole) => hole.y < b && hole.y + hole.h > t)) {
       if (l > 60) holes.push({ x: 0, y: t, w: l - 12, h: b - t });
       if (WIDE - r > 60) holes.push({ x: r + 12, y: t, w: WIDE - r - 12, h: b - t });
@@ -118,6 +118,12 @@ function survey(app) {
   const blank = [...(view?.querySelectorAll("[data-blank]") ?? [])].filter((grid) => grid.dataset.blank > 0.5);
   if (blank.length && app.querySelector(".steps"))
     advice.push(`${Math.round(Math.max(...blank.map((grid) => grid.dataset.blank)) * 100)}% of a grid or chart is blank when the figure opens. Start on a later step, where the difference shows.`);
+  for (const card of view?.querySelectorAll(".panel") ?? []) {
+    const end = Math.max(...[...card.children].map((kid) => kid.getBoundingClientRect().bottom));
+    const spare = Math.round(card.getBoundingClientRect().bottom - end - 14);
+    if (spare > 80)
+      advice.push(`the lower ${spare} of panel "${card.querySelector("h3")?.textContent ?? ""}" is blank. Move a small block in there, or give this content a flat strip of its own.`);
+  }
   if (panel?.offsetHeight > 104)
     advice.push(`controls take ${panel.offsetHeight} of the height. Keep them to two rows: drop the control that proves least, or make it an option of another.`);
   const small = [...sizes].filter(([size]) => size < 11);
