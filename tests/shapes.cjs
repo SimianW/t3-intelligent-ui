@@ -315,6 +315,74 @@ const cases = {
     await solid.press("ArrowRight");
     assert.notEqual(await solid.innerHTML(), before);
   },
+  async "a graph keeps words, nodes and edges apart"(open) {
+    const page = await open(
+      `const E=[["i","l","fetch"],["l","s","ok"],["l","f","error"],["f","l","retry"],["s","l","refresh"],["l","l","progress"]];show({},(v,w)=>network({nodes:[["i","Idle"],["l","Loading",1,"n=3"],["s","Success"],["f","Failed",5]],edges:E,at:{now:"l"}},w))`,
+    );
+    const clashes = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll("svg[role=img] text")].map((t) => [t.textContent, t.getBoundingClientRect()]);
+      const out = [];
+      boxes.forEach(([a, p], i) =>
+        boxes.slice(i + 1).forEach(([b, q]) => {
+          const x = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          if (x > 2 && y > 3) out.push(`${a} / ${b}`);
+        }),
+      );
+      return out;
+    });
+    assert.deepEqual(clashes, []);
+    assert.equal(await page.locator("svg[role=img] text").count(), 12);
+  },
+  async "a list stays in place while its pointers change"(open) {
+    const page = await open(
+      `show({n:range("n",0,1,1,0)},({n},w)=>network({row:true,nodes:["head","A","B","C"],edges:n?[["head","A"],["A","C"]]:[["head","A"],["A","B"],["B","C"]]},w))`,
+    );
+    const spots = () =>
+      page.locator("svg[role=img] text").evaluateAll((all) => all.map((t) => [t.textContent, t.getAttribute("x"), t.getAttribute("y")]));
+    const before = await spots();
+    await page.getByRole("slider").press("End");
+    assert.deepEqual(await spots(), before);
+    const [low, high] = await page.evaluate(() => {
+      const line = [...document.querySelectorAll("svg[role=img] path[fill=none]")].map((p) => p.getBBox());
+      const b = [...document.querySelectorAll("svg[role=img] rect")][2].getBBox();
+      return [Math.min(...line.map((l) => l.y)), b.y];
+    });
+    assert(low < high, "the new pointer passes over the skipped node");
+  },
+  async "the shortest path example ends with the right distances"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/shortest-path.js", "utf8"));
+    assert((await page.locator(".note").innerText()).startsWith("B drops from 4 to 3"));
+    await page.getByRole("slider").press("End");
+    assert((await page.locator(".note").innerText()).startsWith("D is settled at 4"));
+    await page.getByText("costs 2").click();
+    await page.getByRole("slider").press("End");
+    assert((await page.locator(".note").innerText()).startsWith("D is settled at 3"));
+  },
+  async "messages appear one at a time without moving"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/lost-reply.js", "utf8"));
+    const drawn = () =>
+      page.locator("svg[role=img] text").evaluateAll((all) =>
+        Object.fromEntries(all.filter((t) => /^\d$/.test(t.textContent)).map((t) => [t.textContent, t.getAttribute("y")])),
+      );
+    const seven = await drawn();
+    assert.equal(Object.keys(seven).length, 7);
+    await page.getByRole("button", { name: "Next step" }).click();
+    const { 8: added, ...rest } = await drawn();
+    assert(Number(added) > Number(seven[7]));
+    assert.deepEqual(rest, seven);
+    await page.getByText("Retry with a key").click();
+    await page.getByRole("slider").press("End");
+    assert.equal(await page.locator(".stats dd").innerText(), "$20");
+  },
+  async "a late message is still on its way, then lands lower"(open) {
+    const page = await open(
+      `show({n:range("n",0,3,1,1)},({n},w)=>sequence({actors:["A","S"],messages:[["A","S","one",1,{lands:2}],["A","S","two",2],["S","S","last"]],at:n},w))`,
+    );
+    assert.equal(await page.locator("svg[role=img] circle").count(), 1);
+    await page.getByRole("slider").press("End");
+    assert.equal(await page.locator("svg[role=img] circle").count(), 0);
+  },
 };
 
 async function sheet(browser) {
@@ -336,6 +404,8 @@ const mistakes = {
   'show({},(v,w)=>memory({frames:[["m",{a:"@x"}]],heap:{}},w))': "no entry in heap",
   'show({},(v,w)=>modules({groups:[["a",[["x"]]]],edges:[["x","y"]]},w))': "unknown file",
   'show({},(v,w)=>modules({groups:[["a",[["x"],["y"]]]],edges:[],routes:[["R",["x","y"]]]},w))': "no edge links it",
+  'show({},(v,w)=>network({nodes:["a"],edges:[["a","b"]]},w))': 'unknown node "b"',
+  'show({},(v,w)=>sequence({actors:["A","B"],messages:[["A","C","hi"]]},w))': 'unknown actor "C"',
   'show({},(v,w)=>plane({x:[1,0],y:[0,1]},w))': "min < max",
 };
 

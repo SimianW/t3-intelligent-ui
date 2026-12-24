@@ -20,6 +20,8 @@ const PARTS = {
   crowd: "bars",
   surface: "surface",
   lanes: "lanes",
+  network: "network",
+  sequence: "sequence",
 };
 
 const SHEET = `#app { width: 344px }

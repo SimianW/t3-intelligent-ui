@@ -1,16 +1,16 @@
 # T3 Intelligent UI
 
-An agent skill for interactive explanations in T3 Code. Move a point along a curve, follow a request across files, or change when a second request arrives to see why a database read happens twice.
+Two agent skills for T3 Code. `t3-visual` draws interactive explanations and `t3-photos` shows real photos of the things an answer names. Move a point along a curve, follow a request across files, or change when a second request arrives to see why a database read happens twice.
 
 ![An adjustable secant and tangent, with the computed slopes below](docs/secant.png)
 
 ## Install
 
-Use Node.js 20 or newer. Copy the [skill directory](skills/t3-visual) into a skills directory your agent discovers. For Codex on macOS or Linux, run these commands from this checkout.
+Use Node.js 20 or newer. Copy the [skill directories](skills) into a skills directory your agent discovers. For Codex on macOS or Linux, run these commands from this checkout.
 
 ```sh
 mkdir -p ~/.agents/skills
-cp -R skills/t3-visual ~/.agents/skills/
+cp -R skills/t3-visual skills/t3-photos ~/.agents/skills/
 ```
 
 If you already manage skills in a shared repository, use its normal update process instead of overwriting a customized copy. For Claude Code, use `~/.claude/skills`. Open a new conversation in T3 Code.
@@ -41,6 +41,8 @@ Open the printed file locally. In T3 Code, the agent passes that path to `html_p
 | [Cache lookup](examples/views/cache.js) | Trace an early return or a database read and follow the highlighted source lines. |
 | [Shared default list](examples/views/shared-list.js) | Step to the moment a second call changes the first result. Switch the default to `None`. |
 | [Saddle point](examples/views/saddle.js) | Follow gradient descent off a ridge. Start exactly on the ridge and it stays. |
+| [Shortest path](examples/views/shortest-path.js) | Step to the moment a longer route turns out cheaper. Make the direct road cheap and it wins. |
+| [Lost reply](examples/views/lost-reply.js) | Retry a payment whose reply got lost. Add a key and the customer pays once. |
 | [Build and display](examples/views/build.js) | Follow a view through assembly, display and interaction. |
 
 ![Two database reads on the same time scale](docs/overlap.png)
@@ -54,12 +56,29 @@ A view combines small parts. There is no template per subject, and only the part
 | `plot`, `plane`, `surface` | Curves and areas, vectors and matrices, functions of two variables with paths on them |
 | `cells`, `tree`, `memory`, `code` | Arrays and tables, heaps and trees, names pointing at objects, the line that runs |
 | `flow`, `modules`, `tracks`, `lanes` | One path through a process, files and the routes between them, overlapping intervals, queues |
+| `network`, `sequence` | Graphs, state machines and linked lists, messages between a client and its servers |
 | `bars`, `crowd`, `stats` | Comparisons, shares and counts of cases |
 | `range`, `choice`, `steps`, `point`, `text`, `cell`, `ask`, `again` | Sliders, presets, step-by-step replay, dragging, typed input, picking a cell, predicting, resampling |
 
 ![Gradient descent sliding off a saddle](docs/saddle.png)
 
 The builder also writes `check.html` beside the view. It lines up the start, both ends and every option at phone width, prints the caption of every step, and warns about controls that change nothing. The agent reads it before showing the view.
+
+## Show photos
+
+Ask about dog breeds and the answer can include a photo of each one.
+
+![Six dog breeds as photo cards with a short note, two facts and the photographer](docs/photos.jpg)
+
+```sh
+node skills/t3-photos/scripts/photos.mjs examples/photos/dogs.json
+```
+
+<sub>Photos from Wikimedia Commons: [Border Collie](https://commons.wikimedia.org/wiki/File:Border_Collie_600.jpg) via ToB, CC BY-SA 3.0. [Shiba Inu](https://commons.wikimedia.org/wiki/File:Taka_Shiba.jpg) by Takashiba, public domain. [Greyhound](https://commons.wikimedia.org/wiki/File:GraceTheGreyhound.jpg) by Neurodoc, CC BY-SA 3.0. [Dachshund](https://commons.wikimedia.org/wiki/File:%EB%8B%A5%EC%8A%A4%ED%9B%88%ED%8A%B8(%EB%8B%A8%EB%AA%A8%EC%A2%85)_(Dachshund_(Short)).jpg) by Katemil94, CC BY-SA 4.0. [Samoyed](https://commons.wikimedia.org/wiki/File:Samojed00.jpg) by Pleple2000, CC BY-SA 3.0. [Poodle](https://commons.wikimedia.org/wiki/File:Full_attention_(8067543690).jpg) by Tim Wilson, CC BY 2.0.</sub>
+
+The script looks up each named Wikipedia article, downloads its lead photo and embeds it in one page with the author and license. It needs no API key. It prints what each photo shows so the agent can check that it is the right thing. `--list "American crow"` prints every photo in an article, for a certain angle or part. For subjects without an article, the agent passes an image address and the page it came from. Pressing a photo enlarges it.
+
+The script sends the article names to Wikipedia. The finished page makes no requests.
 
 ## How it works
 
@@ -83,9 +102,10 @@ npx playwright install chromium
 node tests/check.cjs
 node tests/views.cjs
 node tests/shapes.cjs
+node tests/photos.cjs
 ```
 
-The checks exercise the examples in Chromium at phone and desktop widths in light and dark themes. They verify observable output including a discontinuity, an undefined slope, cache timing, code highlights, and literal markup in labels. Live model decisions and T3 delivery require separate checks.
+The checks exercise the examples in Chromium at phone and desktop widths in light and dark themes. They verify observable output including a discontinuity, an undefined slope, cache timing, code highlights, and literal markup in labels. `tests/photos.cjs` needs network access to Wikipedia. Live model decisions and T3 delivery require separate checks.
 
 ## References
 

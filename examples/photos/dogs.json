@@ -1,0 +1,10 @@
+{
+  "items": [
+    {"name": "Border Collie", "find": "Border Collie", "note": "Bred to herd. Needs a job every day.", "facts": [["Size", "Medium"], ["Energy", "Very high"]]},
+    {"name": "Shiba Inu", "find": "Shiba Inu", "note": "Curled tail, upright ears, a mind of its own.", "facts": [["Size", "Small"], ["Energy", "Medium"]]},
+    {"name": "Greyhound", "find": "Greyhound", "note": "The fastest dog, and a calm one indoors.", "facts": [["Size", "Large"], ["Energy", "Medium"]]},
+    {"name": "Dachshund", "find": "Dachshund", "note": "Long and low, bred to follow badgers underground.", "facts": [["Size", "Small"], ["Energy", "Medium"]]},
+    {"name": "Samoyed", "find": "Samoyed dog", "note": "Thick white coat and upturned mouth corners.", "facts": [["Size", "Medium to large"], ["Energy", "High"]]},
+    {"name": "Poodle", "find": "Poodle", "note": "Curly coat that sheds little but needs trimming.", "facts": [["Size", "Three or four sizes"], ["Energy", "High"]]}
+  ]
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Photos</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#1f2328, #e8eaed));
+  --paper: var(--background, light-dark(#ffffff, #18191b));
+  --dim: var(--muted-foreground, light-dark(#626870, #a2a8b0));
+  --soft: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 14%, var(--paper));
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+  overflow-wrap: anywhere;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 14px;
+}
+figure {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--soft);
+  cursor: zoom-in;
+}
+button:focus-visible { outline: 3px solid var(--ring, #2878ee); outline-offset: -3px }
+img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 30% }
+img.whole { object-fit: contain }
+figcaption { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 10px 12px 8px }
+b { font-size: 15px; line-height: 1.35 }
+p { margin: 0 }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; margin: 2px 0 0; font-size: 13px }
+dt { color: var(--dim) }
+dd { margin: 0; font-weight: 600 }
+.credit { margin-top: auto; padding-top: 4px; color: var(--dim); font-size: 11px; line-height: 1.4 }
+.credit a { color: inherit; text-underline-offset: 2px }
+.open { grid-column: 1 / -1 }
+.open button { cursor: zoom-out }
+.open img { aspect-ratio: auto; width: auto; max-width: 100%; max-height: 560px; margin: 0 auto; object-fit: contain }
+</style>
+</head>
+<body>
+<main id="cards"></main>
+<script>
+const CARDS = /*CARDS*/;
+const root = document.getElementById("cards");
+const make = (tag, props, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+CARDS.forEach(({ name, note, facts, page, credit, data }) => {
+  const photo = make("img", { src: data, alt: name });
+  photo.addEventListener("load", () => {
+    const shape = photo.naturalWidth / photo.naturalHeight;
+    photo.classList.toggle("whole", shape > 2.1 || shape < 0.75);
+  });
+  const zoom = make("button", { type: "button" }, photo);
+  zoom.setAttribute("aria-expanded", "false");
+  const card = make("figure", {}, zoom, make("figcaption", {},
+    make("b", {}, name),
+    ...(note ? [make("p", {}, note)] : []),
+    ...(facts.length ? [make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, String(key)), make("dd", {}, String(value))]))] : []),
+    make("p", { className: "credit" }, make("a", { href: page, target: "_blank", rel: "noopener noreferrer" }, credit || new URL(page).host))));
+  zoom.addEventListener("click", () => {
+    const open = !card.classList.contains("open");
+    for (const other of root.children) {
+      other.classList.remove("open");
+      other.firstChild.setAttribute("aria-expanded", "false");
+    }
+    card.classList.toggle("open", open);
+    zoom.setAttribute("aria-expanded", String(open));
+  });
+  root.append(card);
+});
+const arrange = () => {
+  const most = Math.max(1, Math.floor((root.clientWidth + 14) / (root.clientWidth < 480 ? 160 : 214)));
+  const count = CARDS.length;
+  const across = count === 4 && most === 3 ? 2 : Math.min(count, most);
+  root.style.setProperty("--across", across);
+};
+arrange();
+new ResizeObserver(arrange).observe(root);
+</script>
+</body>
+</html>

@@ -37,6 +37,8 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
 - `flow({nodes:[[id,label,detail]], edges:[[from,to,label]], active:[id,id]})` lights one connected route.
+- `network({nodes:[[id,label,color,note]], edges:[[from,to,label,color,dash]], at:{name:id}, directed:false, row:true, place:{id:[col,row]}})` graphs, state machines, linked lists. A note such as a distance sits beside its node. `row` keeps the given order while pointers change. For any other graph whose edges change, fix the spots with `place`.
+- `sequence({actors:[[name,color]], messages:[[from,to,label,color,{dash,lost,lands:2}]], at:n})` who sends what to whom, in order. `at` is how many have happened. The same name twice is an action or a wait there. `dash` is a reply, `lost` never arrives, `lands` arrives that many messages later.
 - `modules({groups:[[folder,[[file,about,source]]]], edges:[[user,used,label,dashed]], routes:[[name,[file,file]]], marks:{file:color}, open:file})` numbers the files along a named route, which must follow the edges. A click shows a file's links and source.
 - `tracks({x:[0,10], unit, rows:[[name,[[start,end,label,color]]]], at})` intervals on one clock.
 - `lanes({rows:[[name,[item,[item,color]],color]]})` queues, stacks and buffers, next item first.
