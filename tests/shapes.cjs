@@ -530,6 +530,13 @@ const cases = {
     const tops = await page.locator(".range").evaluateAll((all) => all.map((n) => Math.round(n.getBoundingClientRect().top)));
     if (page.viewportSize().width > 480) assert.equal(tops[0], tops[1]);
   },
+  async "long names do not keep two sliders apart"(open) {
+    const page = await open(
+      `show({a:range("新药组每 100 人里的男性",0,100,1,20),b:range("老药组每 100 人里的男性",0,100,1,80)},()=>note("x"))`,
+    );
+    const tops = await page.locator(".range").evaluateAll((all) => all.map((n) => Math.round(n.getBoundingClientRect().top)));
+    if (page.viewportSize().width > 480) assert.equal(tops[0], tops[1]);
+  },
 };
 
 async function sheet(browser) {

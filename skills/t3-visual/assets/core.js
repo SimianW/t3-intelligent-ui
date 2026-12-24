@@ -980,6 +980,19 @@ const {
       if (width < 560) return;
       const top = (node) => Math.round(node.getBoundingClientRect().top + node.offsetHeight / 2);
       const nodes = [...panel.children].filter((node) => node.offsetHeight);
+      for (const node of nodes) node.classList.remove("half");
+      nodes.forEach((one, i) => {
+        const two = nodes[i + 1];
+        if (!two?.matches(".range") || !one.matches(".range") || top(one) === top(two)) return;
+        // Long names keep two sliders apart although half a line each would do.
+        const fits = [one, two].every(
+          (node) => kit.textWidth(node.querySelector("label").textContent, "13px system-ui") + 200 < width / 2,
+        );
+        if (!fits || one.matches(".half")) return;
+        const height = panel.offsetHeight;
+        for (const node of [one, two]) node.classList.add("half");
+        if (panel.offsetHeight >= height) for (const node of [one, two]) node.classList.remove("half");
+      });
       for (let i = 1; i < nodes.length - 1; i++) {
         const [before, one, two] = nodes.slice(i - 1, i + 2);
         if (!one.matches(".range") || !two.matches(".range") || before.matches(".range")) continue;

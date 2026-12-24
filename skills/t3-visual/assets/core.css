@@ -96,6 +96,11 @@ body {
   line-height: 1.25;
 }
 
+.range.half {
+  flex-basis: calc(50% - 11px);
+  max-width: calc(50% - 11px);
+}
+
 .steps {
   flex: 1 1 var(--basis, 360px);
   flex-wrap: nowrap;
