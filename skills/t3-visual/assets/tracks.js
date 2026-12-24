@@ -1,0 +1,282 @@
+function tracks({ x, unit = "", rows, at, aria }, width) {
+  const FONT = "12px system-ui, sans-serif";
+  const PAD = 8;
+  const LANE = 24;
+  const [lo, hi] = x ?? [];
+  if (![lo, hi, hi - lo].every(Number.isFinite) || lo >= hi)
+    throw new RangeError("tracks: x must be [min, max] with min < max");
+  if (at != null && !Number.isFinite(at))
+    throw new RangeError("tracks: at must be a finite number");
+
+  const W = Math.max(160, Math.floor(width) || 0);
+  const px = (time) => PAD + ((time - lo) / (hi - lo)) * (W - 2 * PAD);
+  const inside = (time) => time >= lo && time <= hi;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const pen = document.createElement("canvas").getContext("2d");
+  pen.font = FONT;
+  const textWidth = (text) => Math.ceil(pen.measureText(text).width);
+  const number = (value) =>
+    String(
+      Number.isSafeInteger(value) ? value : Number(value.toPrecision(15)),
+    ).replaceAll("-", "−");
+  const withUnit = (text) => (unit ? `${text}\u00a0${unit}` : text);
+
+  function box(style, ...children) {
+    const node = document.createElement("div");
+    Object.assign(node.style, style);
+    node.append(...children);
+    return node;
+  }
+
+  function rule(time, line, zIndex, top) {
+    return box({
+      position: "absolute",
+      top: `${top}px`,
+      bottom: "0",
+      left: `${px(time)}px`,
+      borderLeft: line,
+      transform: "translateX(-50%)",
+      zIndex,
+    });
+  }
+
+  function scale() {
+    const place = (time, last) => {
+      const text = last ? withUnit(number(time)) : number(time);
+      const w = textWidth(text);
+      return { time, text, w, left: clamp(px(time) - w / 2, 0, W - w) };
+    };
+    const start = Math.floor(Math.log10((hi - lo) / W));
+    if (!Number.isFinite(start) || start < -307)
+      throw new RangeError("tracks: unsupported scale or canvas size");
+    for (let k = 3 * start; ; k++) {
+      const exponent = Math.floor(k / 3);
+      const step = [1, 2, 5][k - 3 * exponent] * 10 ** exponent;
+      if (!Number.isFinite(step)) return [place(lo), place(hi, true)];
+      if ((step / (hi - lo)) * W < 44) continue;
+      const first = Math.ceil(lo / step - 1e-9);
+      const last = Math.floor(hi / step + 1e-9);
+      if (last <= first) return [place(lo), place(hi, true)];
+      const ticks = Array.from({ length: last - first + 1 }, (_, i) =>
+        place((first + i) * step, first + i === last),
+      );
+      if (
+        ticks.every(
+          (t, i) => !i || t.left - ticks[i - 1].left - ticks[i - 1].w >= 12,
+        )
+      )
+        return ticks;
+    }
+  }
+
+  const colors = new Map();
+  function interval([start, end, name, color]) {
+    if (!(Number.isFinite(start) && Number.isFinite(end) && start <= end))
+      throw new RangeError(`tracks: "${name}" needs finite start <= end`);
+    const label = String(name ?? "");
+    if (!colors.has(label)) colors.set(label, (colors.size % 6) + 1);
+    color ??= colors.get(label);
+    if (![1, 2, 3, 4, 5, 6].includes(color))
+      throw new RangeError("tracks: color must be an integer from 1 to 6");
+    const instant = start === end;
+    const left = px(clamp(start, lo, hi));
+    const right = Math.max(left + 3, px(clamp(end, lo, hi)));
+    return {
+      start,
+      end,
+      label,
+      instant,
+      visible: instant ? inside(start) : start < hi && end > lo,
+      time: withUnit(
+        instant ? number(start) : `${number(start)}–${number(end)}`,
+      ),
+      from: instant ? left - 7 : left,
+      to: instant ? left + 7 : right,
+      stroke: `var(--c${color})`,
+      fill: instant
+        ? `var(--c${color})`
+        : `color-mix(in srgb, var(--c${color}) 20%, var(--paper))`,
+    };
+  }
+
+  const caption = ({ label, time }) => {
+    const value = document.createElement("span");
+    value.style.color = "var(--dim)";
+    value.style.display = "inline-block";
+    value.style.fontVariantNumeric = "tabular-nums";
+    value.textContent = time;
+    return label ? [`${label} `, value] : [value];
+  };
+
+  function mark(item, style) {
+    const node = box({
+      border: `1px solid ${item.stroke}`,
+      background: item.fill,
+      ...style,
+    });
+    if (item.instant) node.style.transform = "rotate(45deg)";
+    else node.style.borderRadius = "3px";
+    return node;
+  }
+
+  function bar(item, lane) {
+    const top = lane * LANE + 2;
+    if (item.instant)
+      return mark(item, {
+        position: "absolute",
+        zIndex: 2,
+        width: "10px",
+        height: "10px",
+        left: `${item.from + 2}px`,
+        top: `${top + 5}px`,
+      });
+    const node = mark(item, {
+      position: "absolute",
+      zIndex: 2,
+      left: `${item.from}px`,
+      top: `${top}px`,
+      width: `${item.to - item.from}px`,
+      height: "20px",
+      whiteSpace: "nowrap",
+    });
+    if (item.start < lo) node.style.borderLeftStyle = "dashed";
+    if (item.end > hi) node.style.borderRightStyle = "dashed";
+    let [from, to] = [item.from, item.to];
+    const cut = at == null ? -1 : px(at);
+    if (cut > from && cut < to)
+      [from, to] = cut - from > to - cut ? [from, cut] : [cut, to];
+    item.captioned = textWidth(`${item.label} ${item.time}`) + 14 <= to - from;
+    if (item.captioned)
+      node.append(
+        box(
+          {
+            position: "absolute",
+            left: `${from - item.from + 5}px`,
+            lineHeight: "18px",
+          },
+          ...caption(item),
+        ),
+      );
+    return node;
+  }
+
+  function row([name, intervals]) {
+    const items = intervals
+      .map(interval)
+      .sort((a, b) => a.start - b.start || b.end - a.end);
+    const ends = [];
+    const track = box({
+      position: "relative",
+      background: "var(--soft)",
+      borderRadius: "4px",
+    });
+    for (const item of items) {
+      if (!item.visible) continue;
+      let lane = ends.findIndex((end) => end <= item.start);
+      if (lane < 0) lane = ends.length;
+      ends[lane] = item.end;
+      track.append(bar(item, lane));
+    }
+    track.style.height = `${Math.max(1, ends.length) * LANE}px`;
+    const over = {
+      position: "relative",
+      zIndex: 4,
+      background: "var(--paper)",
+    };
+    const keys = items
+      .filter((item) => !item.captioned)
+      .map((item) =>
+        box(
+          {
+            ...over,
+            display: "flex",
+            gap: "6px",
+            minWidth: "0",
+            paddingRight: "4px",
+          },
+          mark(item, {
+            flex: "none",
+            width: "9px",
+            height: "9px",
+            margin: "5px 0 0 2px",
+          }),
+          box({ minWidth: "0", overflowWrap: "anywhere" }, ...caption(item)),
+        ),
+      );
+    const title = box(
+      {
+        ...over,
+        width: "fit-content",
+        maxWidth: "100%",
+        paddingRight: "4px",
+        fontWeight: "600",
+        overflowWrap: "anywhere",
+      },
+      String(name),
+    );
+    return box(
+      { display: "grid", gap: "3px" },
+      title,
+      track,
+      ...(keys.length
+        ? [box({ display: "flex", flexWrap: "wrap", gap: "2px 12px" }, ...keys)]
+        : []),
+    );
+  }
+
+  const root = box({
+    position: "relative",
+    isolation: "isolate",
+    width: `${W}px`,
+    font: FONT,
+    lineHeight: "18px",
+    color: "var(--ink)",
+  });
+  root.setAttribute("role", "group");
+  if (aria) root.setAttribute("aria-label", aria);
+  const ticks = scale();
+  const axis = box({ position: "relative", height: "22px" });
+  axis.setAttribute("aria-hidden", "true");
+  for (const { text, left } of ticks)
+    axis.append(
+      box(
+        {
+          position: "absolute",
+          left: `${left}px`,
+          zIndex: 4,
+          whiteSpace: "nowrap",
+          background: "var(--paper)",
+          color: "var(--dim)",
+        },
+        text,
+      ),
+    );
+  if (at != null) {
+    const time = withUnit(number(at));
+    const text = at < lo ? `← ${time}` : at > hi ? `${time} →` : time;
+    const w = textWidth(text) + 12;
+    const left = clamp(px(at) - w / 2, 0, W - w);
+    root.append(
+      box(
+        {
+          marginLeft: `${left}px`,
+          width: `${w}px`,
+          marginBottom: "4px",
+          borderRadius: "4px",
+          background: "var(--ink)",
+          color: "var(--paper)",
+          textAlign: "center",
+          whiteSpace: "nowrap",
+        },
+        text,
+      ),
+    );
+  }
+  const top = at == null ? 20 : 42;
+  root.append(axis, box({ display: "grid", gap: "12px" }, ...rows.map(row)));
+  for (const { time } of ticks)
+    root.append(rule(time, "1px solid var(--line)", 1, top));
+  if (at != null && inside(at))
+    root.append(rule(at, "2px solid var(--ink)", 3, 18));
+  return root;
+}
