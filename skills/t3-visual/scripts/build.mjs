@@ -7,15 +7,32 @@ function asset(name) {
   return readFileSync(new URL("../assets/" + name, import.meta.url), "utf8");
 }
 
+const PARTS = {
+  plot: "plot",
+  flow: "flow",
+  tracks: "tracks",
+  plane: "plane",
+  cells: "cells",
+  tree: "tree",
+  memory: "memory",
+  modules: "modules",
+  bars: "bars",
+  crowd: "bars",
+  surface: "surface",
+};
+
 function documentFor(source) {
   if (!source.trim())
     throw new Error("Supply a view on stdin or pass a .js file.");
+  const used = new Set(
+    Object.keys(PARTS)
+      .filter((name) => new RegExp(`\\b${name}\\b`).test(source))
+      .map((name) => PARTS[name]),
+  );
   const script = `"use strict";
 (() => {
 ${asset("core.js")}
-${asset("plot.js")}
-${asset("flow.js")}
-${asset("tracks.js")}
+${[...used].map((name) => asset(name + ".js")).join("\n")}
 {
 ${source}
 }

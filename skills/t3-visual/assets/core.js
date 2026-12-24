@@ -1,11 +1,39 @@
-const { show, range, choice, note, stats, code } = (() => {
+const {
+  show,
+  range,
+  choice,
+  steps,
+  point,
+  ask,
+  again,
+  random,
+  split,
+  note,
+  stats,
+  code,
+  kit,
+} = (() => {
   const controls = new WeakSet();
   let nextId = 0;
+  let scope;
 
   function el(tag, props, ...children) {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
     return node;
+  }
+
+  // Inline emphasis for prose: **bold** and `code`.
+  function rich(text) {
+    return String(text)
+      .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+      .filter(Boolean)
+      .map((part) => {
+        if (/^\*\*[^*]+\*\*$/.test(part))
+          return el("strong", {}, part.slice(2, -2));
+        if (/^`[^`]+`$/.test(part)) return el("code", {}, part.slice(1, -1));
+        return part;
+      });
   }
 
   function control(node, read) {
@@ -87,6 +115,192 @@ const { show, range, choice, note, stats, code } = (() => {
     );
   }
 
+  function icon(d) {
+    const node = kit.svg("svg", {
+      viewBox: "0 0 16 16",
+      width: 16,
+      height: 16,
+      "aria-hidden": "true",
+    });
+    node.append(kit.svg("path", { d, fill: "currentColor" }));
+    return node;
+  }
+
+  // Walks through recorded frames. The view receives the current frame, or its
+  // index when only a count is given.
+  function steps(frames, label = "") {
+    const list = Array.isArray(frames)
+      ? frames
+      : Array.from({ length: frames }, (_, index) => index);
+    if (!list.length) throw new TypeError("steps(frames) needs a frame");
+    const last = list.length - 1;
+    const input = el("input", { type: "range" });
+    Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: 0 });
+    input.setAttribute("aria-label", label || "Step");
+    const output = el("output", {});
+    let timer = 0;
+    const button = (name, path, run) => {
+      const node = el("button", { type: "button" }, icon(path));
+      node.setAttribute("aria-label", name);
+      node.addEventListener("click", run);
+      return node;
+    };
+    const go = (index) => {
+      input.value = Math.max(0, Math.min(last, index));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const stop = () => {
+      clearInterval(timer);
+      timer = 0;
+      play.replaceChildren(icon("M4 2.5v11l9-5.5z"));
+      play.setAttribute("aria-label", "Play");
+    };
+    const back = button("Previous step", "M12 3v10L6 8zM3 3h2v10H3z", () => {
+      stop();
+      go(input.valueAsNumber - 1);
+    });
+    const next = button("Next step", "M4 3v10l6-5zM11 3h2v10h-2z", () => {
+      stop();
+      go(input.valueAsNumber + 1);
+    });
+    const play = button("Play", "M4 2.5v11l9-5.5z", () => {
+      if (timer) return stop();
+      if (input.valueAsNumber >= last) go(0);
+      play.replaceChildren(icon("M4 3h3v10H4zM9 3h3v10H9z"));
+      play.setAttribute("aria-label", "Pause");
+      timer = setInterval(() => {
+        if (!play.isConnected || input.valueAsNumber >= last) return stop();
+        go(input.valueAsNumber + 1);
+        if (input.valueAsNumber >= last) stop();
+      }, 1100);
+    });
+    const sync = () => {
+      const index = Math.min(last, input.valueAsNumber);
+      output.value = `${index + 1} / ${list.length}`;
+      input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
+      back.disabled = index === 0;
+      next.disabled = index === last;
+    };
+    input.addEventListener("input", sync);
+    input.addEventListener("pointerdown", () => timer && stop());
+    sync();
+    return control(
+      el(
+        "div",
+        { className: "control steps" },
+        ...(label ? [el("span", {}, String(label))] : []),
+        el("div", {}, back, play, next, input, output),
+      ),
+      () => list[Math.min(last, input.valueAsNumber)],
+    );
+  }
+
+  // A draggable position. Pass the value to a component's `drag` list.
+  function point(label, x, y, step = 0.1) {
+    if (![x, y, step].every(Number.isFinite) || step <= 0)
+      throw new RangeError(`point("${label}") needs finite x, y and step > 0`);
+    let value = [x, y];
+    const digits = decimals(step);
+    const output = el("output", {});
+    const node = el(
+      "div",
+      { className: "control" },
+      el("span", {}, String(label)),
+      output,
+    );
+    const snap = (n) => Number((Math.round(n / step) * step).toFixed(digits));
+    const grab = {
+      step,
+      move(nx, ny) {
+        value = [snap(nx), snap(ny)];
+        sync();
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+    };
+    const sync = () => {
+      output.value = `(${value.map((n) => kit.number(n)).join(", ")})`;
+    };
+    sync();
+    return control(node, () =>
+      Object.defineProperty([...value], "grab", { value: grab }),
+    );
+  }
+
+  // A question to answer before the explanation. Gives the picked index, or -1.
+  function ask(question, options, right, why = "") {
+    if (!Array.isArray(options) || !(right in options))
+      throw new RangeError(
+        "ask(question, options, rightIndex, why) needs a valid rightIndex",
+      );
+    let picked = -1;
+    const reply = el("p", { className: "reply" });
+    reply.setAttribute("role", "status");
+    const node = el(
+      "div",
+      { className: "control ask" },
+      el("p", {}, ...rich(question)),
+    );
+    const buttons = options.map((option, index) => {
+      const button = el("button", { type: "button" }, ...rich(option));
+      button.addEventListener("click", () => {
+        picked = index;
+        buttons.forEach((other, i) => {
+          other.setAttribute("aria-pressed", String(i === index));
+          other.classList.toggle("right", i === right);
+          other.classList.toggle("wrong", i === index && i !== right);
+        });
+        reply.replaceChildren(
+          el("strong", {}, index === right ? "✓ " : "✗ "),
+          ...rich(why),
+        );
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      return button;
+    });
+    node.append(el("div", {}, ...buttons), reply);
+    return control(node, () => picked);
+  }
+
+  // A button that counts its presses, for drawing a fresh random sample.
+  function again(label) {
+    let count = 0;
+    const button = el("button", { type: "button" }, String(label));
+    const node = el("div", { className: "control again" }, button);
+    button.addEventListener("click", () => {
+      count++;
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return control(node, () => count);
+  }
+
+  // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
+  function random(seed = 1) {
+    let state = (Math.imul(seed + 1, 0x9e3779b1) ^ 0x5bd1e995) >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Two views side by side when they fit, stacked when they do not.
+  function split(width, left, right, share = 0.5) {
+    const gap = 24;
+    const side = width >= 560;
+    const room = width - gap;
+    const a = side ? Math.floor(room * share) : width;
+    const b = side ? room - a : width;
+    const node = el(
+      "div",
+      { className: "split" },
+      el("div", {}, ...[left(a)].flat(Infinity)),
+      el("div", {}, ...[right(b)].flat(Infinity)),
+    );
+    if (side) node.style.gridTemplateColumns = `${a}px ${b}px`;
+    return node;
+  }
+
   function show(inputs, view) {
     if (typeof inputs === "function") [inputs, view] = [{}, inputs];
     if (typeof view !== "function")
@@ -95,11 +309,12 @@ const { show, range, choice, note, stats, code } = (() => {
     for (const [key, input] of entries)
       if (!controls.has(input))
         throw new TypeError(
-          `show control "${key}" must be created by range() or choice()`,
+          `show control "${key}" must be created by range(), choice(), steps(), point(), ask() or again()`,
         );
 
     const output = el("div", { className: "view" });
     const section = el("section", { className: "visual" }, output);
+    const slots = [];
     let width = 0;
 
     function draw() {
@@ -118,6 +333,8 @@ const { show, range, choice, note, stats, code } = (() => {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
       );
+      scope = { slots, next: 0, draw, mounted: [] };
+      const { mounted } = scope;
       const items = [view(values, width)]
         .flat(Infinity)
         .filter((item) => item != null && item !== false);
@@ -128,8 +345,39 @@ const { show, range, choice, note, stats, code } = (() => {
         throw new TypeError(
           "show view must return DOM elements, such as [plot(...), note(...)]",
         );
-      output.replaceChildren(...items);
+      const held = output.contains(document.activeElement)
+        ? [...output.querySelectorAll("[tabindex],button")].indexOf(
+            document.activeElement,
+          )
+        : -1;
+      output.replaceChildren(
+        ...items.map((item) => (typeof item === "string" ? note(item) : item)),
+      );
+      for (const run of mounted) run();
+      if (held >= 0)
+        output
+          .querySelectorAll("[tabindex],button")
+          [held]?.focus({ preventScroll: true });
     }
+
+    output.addEventListener("pointerdown", (event) => {
+      const start = event.target.closest?.("[data-grab]")?.grab;
+      if (!start) return;
+      event.preventDefault();
+      output.setPointerCapture(event.pointerId);
+      const box = start.frame.getBoundingClientRect();
+      const move = (e) =>
+        start.at(e.clientX - box.left, e.clientY - box.top, e);
+      const end = () => {
+        output.removeEventListener("pointermove", move);
+        output.removeEventListener("pointerup", end);
+        output.removeEventListener("pointercancel", end);
+      };
+      start.begin?.(event.clientX - box.left, event.clientY - box.top);
+      output.addEventListener("pointermove", move);
+      output.addEventListener("pointerup", end);
+      output.addEventListener("pointercancel", end);
+    });
 
     function resize() {
       if (output.clientWidth === width) return;
@@ -152,7 +400,7 @@ const { show, range, choice, note, stats, code } = (() => {
   }
 
   function note(text) {
-    return el("p", { className: "note" }, String(text));
+    return el("p", { className: "note" }, ...rich(text));
   }
 
   function stats(rows) {
@@ -193,5 +441,243 @@ const { show, range, choice, note, stats, code } = (() => {
     );
   }
 
-  return { show, range, choice, note, stats, code };
+  // Shared by the drawing components.
+  const kit = (() => {
+    const FONT = "12px system-ui, sans-serif";
+    const pen = document.createElement("canvas").getContext("2d");
+
+    function svg(name, attributes = {}, ...children) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const key in attributes)
+        if (attributes[key] != null) node.setAttribute(key, attributes[key]);
+      node.append(...children);
+      return node;
+    }
+
+    function textWidth(text, font = FONT) {
+      pen.font = font;
+      return pen.measureText(String(text)).width;
+    }
+
+    function fit(value, room, font) {
+      const text = String(value);
+      if (textWidth(text, font) <= room) return text;
+      const letters = Array.from(text);
+      while (
+        letters.length &&
+        textWidth(letters.join("") + "…", font) > room
+      )
+        letters.pop();
+      return letters.join("").trimEnd() + "…";
+    }
+
+    function color(value, name = "color") {
+      if (value == null) return null;
+      if (![1, 2, 3, 4, 5, 6].includes(value))
+        throw new RangeError(`${name} must be an integer from 1 to 6`);
+      return `var(--c${value})`;
+    }
+
+    const tint = (paint, percent = 18) =>
+      `color-mix(in srgb, ${paint} ${percent}%, var(--paper))`;
+
+    const number = (value) =>
+      typeof value === "number"
+        ? String(Number(value.toPrecision(6))).replace("-", "−")
+        : String(value);
+
+    function ticks(lo, hi, count) {
+      const rough = (hi - lo) / Math.max(1, count);
+      const power = 10 ** Math.floor(Math.log10(rough));
+      const step = [1, 2, 5, 10].find((n) => n * power >= rough) * power;
+      const out = [];
+      for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + 1e-9; i++)
+        out.push(Number((i * step).toPrecision(12)) + 0);
+      return out;
+    }
+
+    function pair(value, name) {
+      if (
+        !Array.isArray(value) ||
+        !value.slice(0, 2).every(Number.isFinite) ||
+        value[0] >= value[1]
+      )
+        throw new RangeError(`${name} must be [min, max] with min < max`);
+      return value;
+    }
+
+    // Puts each label beside its anchor, clear of earlier labels and anchors.
+    // Lines are pixel polylines that labels should not cover.
+    function labels(items, [left, top, right, bottom], lines = []) {
+      const overlap = (a, b) =>
+        Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
+        Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      const taken = [];
+      const ink = [];
+      for (const line of lines)
+        for (let i = 1; i < line.length; i++) {
+          const [a, b] = [line[i - 1], line[i]];
+          const count = Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+          for (let k = 0; k <= count; k++) {
+            const t = count ? k / count : 0;
+            ink.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          }
+        }
+      for (const { x, y } of items) taken.push([x - 6, y - 6, x + 6, y + 6]);
+      return items
+        .filter((item) => item.text)
+        .map((item) => {
+          const w = textWidth(item.text, "600 13px system-ui, sans-serif");
+          let best;
+          const away = item.away ?? [1, -1];
+          for (const [dx, dy] of [
+            away,
+            [1, -1],
+            [1, 1],
+            [-1, -1],
+            [-1, 1],
+            [0, -1.4],
+            [0, 1.4],
+            [2.4, 0],
+            [-2.4, 0],
+            [2, -2],
+            [2, 2],
+            [-2, -2],
+            [-2, 2],
+          ]) {
+            const wantX = item.x + dx * 8 + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2);
+            const wantY = item.y + dy * 12 - 8;
+            const l = Math.min(right - w - 1, Math.max(left + 1, wantX));
+            const t = Math.min(bottom - 17, Math.max(top, wantY));
+            const box = [l, t, l + w, t + 16];
+            let cost = (Math.abs(l - wantX) + Math.abs(t - wantY)) * 4;
+            cost += Math.hypot(dx, dy) * 4;
+            for (const other of taken) cost += overlap(box, other);
+            for (const [px, py] of ink)
+              if (px > l - 2 && px < l + w + 2 && py > t && py < t + 16) cost += 24;
+            if (!best || cost < best.cost - 0.5) best = { cost, box };
+          }
+          taken.push(best.box);
+          return svg(
+            "text",
+            {
+              x: best.box[0],
+              y: best.box[1] + 13,
+              fill: item.color ?? "var(--ink)",
+              stroke: "var(--paper)",
+              "stroke-width": 4,
+              "stroke-linejoin": "round",
+              "paint-order": "stroke",
+              "font-size": 13,
+              "font-weight": 600,
+              "pointer-events": "none",
+            },
+            item.text,
+          );
+        });
+    }
+
+    function arrow(x1, y1, x2, y2, paint, attributes = {}) {
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      const group = svg("g", { "pointer-events": "none" });
+      if (length < 1) return group;
+      const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
+      const head = Math.min(9, length * 0.6);
+      const [bx, by] = [x2 - ux * head, y2 - uy * head];
+      group.append(
+        svg("path", {
+          d: `M${x1} ${y1}L${bx} ${by}`,
+          stroke: paint,
+          "stroke-width": 2.5,
+          fill: "none",
+          ...attributes,
+        }),
+        svg("path", {
+          d: `M${x2} ${y2}L${bx - uy * head * 0.45} ${by + ux * head * 0.45}L${bx + uy * head * 0.45} ${by - ux * head * 0.45}z`,
+          fill: paint,
+        }),
+      );
+      return group;
+    }
+
+    function legend(items) {
+      const named = items.filter((item) => item.label);
+      return el(
+        "div",
+        { className: "legend" },
+        ...named.map(({ label, color: paint, dash, dot }) => {
+          const key = svg("svg", {
+            width: dot ? 12 : 20,
+            height: 12,
+            "aria-hidden": "true",
+          });
+          key.append(
+            dot
+              ? svg("circle", { cx: 6, cy: 6, r: 5, fill: paint })
+              : svg("path", {
+                  d: "M0 6H20",
+                  stroke: paint,
+                  "stroke-width": 2.5,
+                  "stroke-dasharray": dash ? "5 3" : null,
+                }),
+          );
+          return el("span", {}, key, el("span", {}, String(label)));
+        }),
+      );
+    }
+
+    // State that outlives a redraw, matched by call order within one show().
+    function keep(initial) {
+      const { slots, draw } = scope;
+      const index = scope.next++;
+      if (!(index in slots)) slots[index] = initial;
+      return {
+        value: slots[index],
+        set(value) {
+          slots[index] = value;
+          draw();
+        },
+        store(value) {
+          slots[index] = value;
+        },
+      };
+    }
+
+    const mounted = (run) => scope.mounted.push(run);
+
+    return {
+      el,
+      svg,
+      rich,
+      textWidth,
+      fit,
+      color,
+      tint,
+      number,
+      ticks,
+      pair,
+      labels,
+      arrow,
+      legend,
+      keep,
+      mounted,
+      FONT,
+    };
+  })();
+
+  return {
+    show,
+    range,
+    choice,
+    steps,
+    point,
+    ask,
+    again,
+    random,
+    split,
+    note,
+    stats,
+    code,
+    kit,
+  };
 })();

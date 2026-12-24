@@ -1,0 +1,197 @@
+// Arrays, matrices, tables of a dynamic program and heat maps.
+function cells(options, width) {
+  const { svg, color, tint, textWidth, number } = kit;
+  const flat = options.values;
+  const rows = flat ? [flat] : options.rows;
+  if (!Array.isArray(rows) || !rows.length || !rows.every(Array.isArray))
+    throw new TypeError("cells: give values:[…] or rows:[[…], …]");
+  const count = Math.max(...rows.map((row) => row.length), 1);
+  const { rowLabels, colLabels, heat } = options;
+  const index = options.index ?? (flat && !colLabels);
+  const W = Math.max(160, Math.floor(width) || 0);
+  const FONT = "600 14px system-ui, sans-serif";
+  const text = (value) =>
+    value == null ? "" : typeof value === "number" ? number(value) : String(value);
+  const side = rowLabels
+    ? Math.min(W * 0.4, Math.max(...rowLabels.map((t) => textWidth(text(t), FONT))) + 12)
+    : 0;
+  const widest = Math.max(
+    ...rows.flat().map((v) => textWidth(text(v), FONT)),
+    ...(colLabels ?? []).map((v) => textWidth(text(v), FONT)),
+  );
+  const size = Math.max(
+    26,
+    Math.min(options.size ?? Math.max(44, widest + 16), (W - side - 2) / count),
+  );
+  const tall = Math.min(44, Math.max(28, size));
+  const top = colLabels || index ? 22 : 2;
+  const w = side + size * count + 2;
+  const pins = Object.entries(options.at ?? {}).filter(([, i]) => i != null);
+  const under = new Map();
+  for (const [name, place] of pins) {
+    const col = Array.isArray(place) ? place[1] : place;
+    if (!Number.isInteger(col))
+      throw new RangeError(`cells: at.${name} must be a column index`);
+    under.set(col, [...(under.get(col) ?? []), name]);
+  }
+  const deep = pins.length
+    ? 14 + 15 * Math.max(...[...under.values()].map((names) => names.length))
+    : 0;
+  const h = top + tall * rows.length + 2 + deep;
+  const root = svg("svg", {
+    width: w,
+    height: h,
+    viewBox: `0 0 ${w} ${h}`,
+    role: "img",
+    "aria-label":
+      options.aria ||
+      rows.map((row) => row.map(text).join(" ")).join("; ").slice(0, 400),
+    "font-family": "system-ui, sans-serif",
+  });
+  root.style.display = "block";
+  const left = (c) => side + 1 + c * size;
+  const upper = (r) => top + 1 + r * tall;
+  const write = (value, tx, ty, attributes = {}) => {
+    const shown = text(value);
+    const room = attributes.room ?? size - 4;
+    delete attributes.room;
+    const scale = Math.min(1, room / Math.max(1, textWidth(shown, FONT)));
+    root.append(
+      svg(
+        "text",
+        {
+          x: tx,
+          y: ty,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          "font-size": Math.max(9, 14 * scale),
+          "font-weight": 600,
+          fill: "var(--ink)",
+          ...attributes,
+        },
+        shown,
+      ),
+    );
+  };
+
+  const marks = new Map();
+  for (const mark of options.marks ?? []) {
+    const [r, c, paint] = flat ? [0, ...mark] : mark;
+    if (!rows[r] || c < 0 || c >= count)
+      throw new RangeError(`cells: mark [${mark}] is outside the grid`);
+    marks.set(`${r},${c}`, color(paint ?? 1, "cells: mark color"));
+  }
+  const [from, to] = options.range ?? [0, count - 1];
+  const numbers = rows.flat().filter(Number.isFinite);
+  const lo = Math.min(...numbers);
+  const hi = Math.max(...numbers);
+  const peak = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
+
+  rows.forEach((row, r) => {
+    for (let c = 0; c < count; c++) {
+      const value = row[c];
+      const paint = marks.get(`${r},${c}`);
+      const out = c < from || c > to;
+      let fill = "var(--paper)";
+      if (heat && Number.isFinite(value))
+        fill =
+          lo < 0
+            ? tint(value < 0 ? "var(--c2)" : "var(--c1)", (Math.abs(value) / peak) * 70)
+            : tint("var(--c1)", 4 + ((value - lo) / (hi - lo || 1)) * 66);
+      if (paint) fill = heat ? fill : tint(paint, 24);
+      const group = svg("rect", {
+        x: left(c),
+        y: upper(r),
+        width: size,
+        height: tall,
+        fill,
+        stroke: "var(--line)",
+        opacity: out ? 0.35 : null,
+      });
+      root.append(group);
+      write(value, left(c) + size / 2, upper(r) + tall / 2, {
+        opacity: out ? 0.35 : null,
+      });
+    }
+  });
+  for (const [key, paint] of marks) {
+    const [r, c] = key.split(",").map(Number);
+    root.append(
+      svg("rect", {
+        x: left(c) + 1,
+        y: upper(r) + 1,
+        width: size - 2,
+        height: tall - 2,
+        rx: 3,
+        fill: "none",
+        stroke: paint,
+        "stroke-width": 2,
+      }),
+    );
+  }
+  if (options.range && to >= from)
+    root.append(
+      svg("rect", {
+        x: left(from),
+        y: upper(0),
+        width: size * (to - from + 1),
+        height: tall * rows.length,
+        rx: 3,
+        fill: "none",
+        stroke: "var(--ink)",
+        "stroke-width": 2,
+      }),
+    );
+  if (colLabels || index)
+    for (let c = 0; c < count; c++)
+      write(colLabels ? colLabels[c] : c, left(c) + size / 2, 11, {
+        fill: "var(--dim)",
+        "font-weight": colLabels ? 600 : 400,
+        ...(colLabels ? {} : { "font-size": 11 }),
+      });
+  if (rowLabels)
+    rowLabels.forEach((name, r) =>
+      write(name, side - 8, upper(r) + tall / 2, {
+        "text-anchor": "end",
+        fill: "var(--dim)",
+        room: side - 8,
+      }),
+    );
+
+  const hops = options.path ?? [];
+  for (let i = 1; i < hops.length; i++) {
+    const [a, b] = [hops[i - 1], hops[i]].map(([r, c]) => [
+      left(c) + size / 2,
+      upper(r) + tall / 2,
+    ]);
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const trim = Math.min(13, length / 3);
+    root.append(
+      kit.arrow(
+        a[0] + ux * trim,
+        a[1] + uy * trim,
+        b[0] - ux * trim,
+        b[1] - uy * trim,
+        "var(--ink)",
+        { "stroke-width": 2 },
+      ),
+    );
+  }
+  const base = upper(rows.length - 1) + tall;
+  for (const [col, names] of under) {
+    const px = left(col) + size / 2;
+    if (col >= 0 && col < count)
+      root.append(svg("path", { d: `M${px} ${base + 3}l5 8h-10z`, fill: "var(--ink)" }));
+    names.forEach((name, i) =>
+      write(name, Math.max(side + 6, Math.min(w - 6, px)), base + 20 + i * 15, {
+        room: 90,
+        "font-size": 13,
+      }),
+    );
+  }
+  if (w <= W) return root;
+  const box = kit.el("div", { className: "scroll" }, root);
+  box.tabIndex = 0;
+  return box;
+}

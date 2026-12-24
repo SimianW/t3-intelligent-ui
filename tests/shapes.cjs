@@ -1,0 +1,164 @@
+const { chromium } = require("playwright");
+const { spawnSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+function build(source) {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "../skills/t3-visual/scripts/build.mjs")],
+    { input: source, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  return pathToFileURL(result.stdout.trim()).href;
+}
+
+const cases = {
+  async "steps walk frames and keep to the ends"(open) {
+    const page = await open(
+      `show({f:steps([{v:"one"},{v:"two"},{v:"three"}])},({f})=>note(f.v))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    assert.equal(await text(), "one");
+    assert(await page.getByRole("button", { name: "Previous step" }).isDisabled());
+    await page.getByRole("button", { name: "Next step" }).click();
+    assert.equal(await text(), "two");
+    await page.getByRole("slider").press("End");
+    assert.equal(await text(), "three");
+    assert(await page.getByRole("button", { name: "Next step" }).isDisabled());
+    await page.getByRole("button", { name: "Play" }).click();
+    assert.equal(await text(), "one");
+    await page.getByText("three").waitFor({ timeout: 4000 });
+  },
+  async "a point follows the pointer and the arrow keys"(open) {
+    const page = await open(
+      `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,
+    );
+    const handle = page.locator("[data-grab]");
+    const box = await handle.boundingBox();
+    const plane = await page.locator("svg[role=img]").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(plane.x + plane.width / 4, plane.y + plane.height * 0.75, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await page.locator(".note").innerText(), "-1,-1");
+    await handle.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator(".note").innerText(), "0,-1");
+  },
+  async "a question withholds the outcome until answered"(open) {
+    const page = await open(
+      `show({q:ask("Which?",["A","B"],1,"Because")},({q})=>note(q<0?"hidden":"picked "+q))`,
+    );
+    assert.equal(await page.locator(".note").innerText(), "hidden");
+    await page.getByRole("button", { name: "A" }).click();
+    assert.equal(await page.locator(".note").innerText(), "picked 0");
+    assert((await page.getByRole("status").innerText()).includes("Because"));
+  },
+  async "a new sample changes and a redraw repeats"(open) {
+    const page = await open(
+      `show({n:again("New"),k:range("k",0,1)},({n})=>note(random(n)().toFixed(6)))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    const first = await text();
+    await page.getByRole("slider").press("End");
+    assert.equal(await text(), first);
+    await page.getByRole("button", { name: "New" }).click();
+    assert.notEqual(await text(), first);
+  },
+  async "a heap keeps its gap and values keep their marks"(open) {
+    const page = await open(
+      `show({},(v,w)=>[tree({heap:[8,7,5,3,null,4],marks:{0:1}},w),cells({values:[4,5],at:{l:0,r:1},marks:[[1,2]]},w)])`,
+    );
+    const svg = page.locator("svg[role=img]");
+    assert.deepEqual(
+      (await svg.nth(0).locator("text[font-weight]").allTextContents()).filter(Boolean),
+      ["8", "7", "3", "5", "4"],
+    );
+    assert.equal(await svg.nth(0).locator("rect[stroke-dasharray]").count(), 1);
+    assert.deepEqual(await svg.nth(1).locator("text").allTextContents(), ["4", "5", "0", "1", "l", "r"]);
+  },
+  async "two names can share one object"(open) {
+    const page = await open(
+      `show({},(v,w)=>memory({frames:[["main",{a:"@x",b:"@x",c:3}]],heap:{x:[1,2]}},w))`,
+    );
+    assert.equal(await page.locator("svg circle").count(), 2);
+    assert.equal(await page.locator("svg path[fill=none]").count(), 2);
+  },
+  async "a file shows both directions of its links"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["app",[["a.js","entry"],["b.js","middle","const b = 1"],["c.js",""]]]],edges:[["a.js","b.js","calls"],["b.js","c.js"]]},w))`,
+    );
+    await page.getByRole("button", { name: /^b\.js/ }).click();
+    const links = await page.locator(".module-links").allInnerTexts();
+    assert(links[0].includes("c.js") && links[1].includes("a.js"));
+    assert((await page.locator("pre").innerText()).includes("const b = 1"));
+    await page.locator(".module-links button", { hasText: "a.js" }).click();
+    assert.equal(await page.locator(".chosen").innerText().then((t) => t.split("\n")[0]), "a.js");
+  },
+  async "shares add up and dots match their counts"(open) {
+    const page = await open(
+      `show({},(v,w)=>[bars({items:[["All",[["x",1,1],["y",3,2]]]],share:true},w),crowd({groups:[["x",7,1],["y",13]]},w)])`,
+    );
+    assert.deepEqual(await page.locator(".bar span").allTextContents(), ["25%", "75%"]);
+    const dots = await page
+      .locator("svg[role=img] path")
+      .evaluateAll((paths) => paths.map((p) => p.getAttribute("d").split("M").length - 1));
+    assert.deepEqual(dots, [7, 13]);
+  },
+  async "a surface turns from the keyboard"(open) {
+    const page = await open(
+      `show({},(v,w)=>surface({f:(x,y)=>x*x-y*y,x:[-1,1],y:[-1,1],paths:[{points:[[1,0],[0,0]]}]},w))`,
+    );
+    const solid = page.locator("svg[tabindex]");
+    const before = await solid.innerHTML();
+    await solid.press("ArrowRight");
+    assert.notEqual(await solid.innerHTML(), before);
+  },
+};
+
+const mistakes = {
+  'show({},(v,w)=>cells({values:[1],marks:[[4,1]]},w))': "outside the grid",
+  'show({},(v,w)=>memory({frames:[["m",{a:"@x"}]],heap:{}},w))': "no entry in heap",
+  'show({},(v,w)=>modules({groups:[["a",[["x"]]]],edges:[["x","y"]]},w))': "unknown file",
+  'show({},(v,w)=>plane({x:[1,0],y:[0,1]},w))': "min < max",
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 728]) {
+      for (const [name, run] of Object.entries(cases)) {
+        const page = await browser.newPage({ viewport: { width, height: 800 } });
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await run(async (source) => {
+          await page.goto(build(source));
+          return page;
+        });
+        assert.equal(await page.getByRole("alert").count(), 0);
+        assert(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          name,
+        );
+        assert.deepEqual(errors, []);
+        await page.close();
+        console.log(width, name);
+      }
+    }
+    for (const [source, message] of Object.entries(mistakes)) {
+      const page = await browser.newPage();
+      await page.goto(build(source));
+      assert((await page.getByRole("alert").innerText()).includes(message), message);
+      await page.close();
+    }
+    console.log("mistakes are explained");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

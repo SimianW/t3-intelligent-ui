@@ -1,0 +1,103 @@
+// Horizontal bars for amounts, or for the parts of a whole.
+function bars(options, width) {
+  const { el, color, textWidth, number } = kit;
+  const { items, unit = "", share } = options;
+  if (!Array.isArray(items) || !items.length)
+    throw new TypeError("bars: give items:[[label, value, color], …]");
+  const W = Math.max(160, Math.floor(width) || 0);
+  const names = new Map();
+  const rows = items.map(([label, value, c]) => {
+    const parts = Array.isArray(value)
+      ? value
+      : [["", value, c ?? 1]];
+    const list = parts.map(([name, amount, paint], i) => {
+      if (!Number.isFinite(amount) || amount < 0)
+        throw new RangeError(`bars: "${name || label}" needs a number ≥ 0`);
+      const shade = color(paint ?? (i % 6) + 1, "bars: color");
+      if (name) names.set(String(name), shade);
+      return { name: String(name), amount, shade };
+    });
+    return { label: String(label), list, total: list.reduce((s, p) => s + p.amount, 0) };
+  });
+  const max = options.max ?? Math.max(...rows.map((row) => row.total), 1e-12);
+  const show = (n) => number(Number(n.toPrecision(4))) + (unit ? `\u00a0${unit}` : "");
+  const root = el("div", { className: "bars" });
+  root.setAttribute("role", "group");
+  if (options.aria) root.setAttribute("aria-label", options.aria);
+  if (names.size)
+    root.append(
+      kit.legend([...names].map(([label, paint]) => ({ label, color: paint, dot: true }))),
+    );
+  for (const { label, list, total } of rows) {
+    const whole = share ? total || 1 : max;
+    const track = el("div", { className: "bar" });
+    for (const { amount, shade, name } of list) {
+      const part = (amount / whole) * 100;
+      const text = share ? `${number(Number(part.toFixed(1)))}%` : show(amount);
+      const block = el("span", { title: `${name} ${text}`.trim() });
+      block.style.width = `${Math.min(100, part)}%`;
+      block.style.background = shade;
+      if (list.length > 1 && textWidth(text, "600 12px system-ui") + 10 < (part / 100) * W)
+        block.textContent = text;
+      track.append(block);
+    }
+    root.append(
+      el(
+        "div",
+        {},
+        el("div", { className: "bar-name" }, el("span", {}, label), el("b", {}, show(total))),
+        track,
+      ),
+    );
+  }
+  return root;
+}
+
+// One dot per case, so proportions can be counted.
+function crowd(options, width) {
+  const { el, svg, color, number } = kit;
+  const groups = (options.groups ?? []).map(([label, count, c]) => {
+    if (!Number.isInteger(count) || count < 0)
+      throw new RangeError(`crowd: "${label}" needs a whole number of cases`);
+    return { label: String(label), count, paint: color(c, "crowd: color") };
+  });
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  if (!total || total > 2000) throw new RangeError("crowd: show 1 to 2000 cases");
+  const W = Math.max(160, Math.floor(width) || 0);
+  const pitch = Math.max(7, Math.min(20, Math.sqrt((W * Math.min(260, 60 + total)) / total)));
+  const cols = options.cols ?? Math.max(1, Math.floor(W / pitch));
+  const step = Math.min(pitch, W / cols);
+  const lines = Math.ceil(total / cols);
+  const grey = "color-mix(in srgb, var(--ink) 22%, var(--paper))";
+  const root = svg("svg", {
+    width: cols * step,
+    height: lines * step,
+    viewBox: `0 0 ${cols * step} ${lines * step}`,
+    role: "img",
+    "aria-label": options.aria || groups.map((g) => `${g.label}: ${g.count}`).join(", "),
+  });
+  root.style.display = "block";
+  let i = 0;
+  for (const { count, paint } of groups) {
+    let d = "";
+    const r = step * 0.38;
+    for (let n = 0; n < count; n++, i++) {
+      const cx = ((i % cols) + 0.5) * step;
+      const cy = (Math.floor(i / cols) + 0.5) * step;
+      d += `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+    }
+    root.append(svg("path", { d, fill: paint ?? grey }));
+  }
+  return el(
+    "div",
+    { className: "stack" },
+    kit.legend(
+      groups.map((g) => ({
+        label: `${g.label}  ${number(g.count)}`,
+        color: g.paint ?? grey,
+        dot: true,
+      })),
+    ),
+    root,
+  );
+}
