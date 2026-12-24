@@ -384,6 +384,15 @@ const {
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
+      // Matching rows line up even when one caption is longer.
+      const [one, two] = node.children;
+      const rows = one.childElementCount;
+      if (rows > 1 && rows === two.childElementCount)
+        for (const column of [one, two])
+          Object.assign(column.style, {
+            gridRow: `span ${rows}`,
+            gridTemplateRows: "subgrid",
+          });
     }
     return node;
   }

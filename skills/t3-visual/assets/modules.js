@@ -187,12 +187,12 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.4 : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? (route ? 0.16 : 0.4) : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,
           transform: `translate(${tip[0]} ${tip[1]}) rotate(${turn})`,
-          opacity: far ? 0.4 : null,
+          opacity: far ? (route ? 0.16 : 0.4) : null,
         }),
       );
     }

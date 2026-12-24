@@ -81,10 +81,13 @@ const cases = {
     );
     const handle = page.locator("[data-grab]");
     const box = await handle.boundingBox();
-    const plane = await page.locator("svg[role=img]").boundingBox();
+    // Aim at the crossing of the printed −1 on each axis.
+    const marks = await page.locator("svg[role=img] text", { hasText: /^−1$/ }).all();
+    const [p, q] = await Promise.all(marks.map((m) => m.boundingBox()));
+    const [across, up] = p.y > q.y ? [p, q] : [q, p];
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(plane.x + plane.width / 4, plane.y + plane.height * 0.75, { steps: 4 });
+    await page.mouse.move(across.x + across.width / 2, up.y + up.height / 2, { steps: 4 });
     await page.mouse.up();
     assert.equal(await page.locator(".note").innerText(), "-1,-1");
     await handle.focus();

@@ -5,7 +5,9 @@ function plane(options, width) {
   const y = kit.pair(options.y, "plane: y");
   const W = Math.max(160, Math.floor(width) || 0);
   const limit = options.height ?? 380;
-  const unit = Math.min(W / (x[1] - x[0]), limit / (y[1] - y[0]));
+  // Numbers stand in a margin, clear of whatever is drawn.
+  const [LEFT, FOOT] = [26, 18];
+  const unit = Math.min((W - LEFT) / (x[1] - x[0]), limit / (y[1] - y[0]));
   const w = unit * (x[1] - x[0]);
   const h = unit * (y[1] - y[0]);
   const at = ([px, py]) => {
@@ -14,9 +16,9 @@ function plane(options, width) {
     return [(px - x[0]) * unit, (y[1] - py) * unit];
   };
   const root = svg("svg", {
-    width: w,
-    height: h,
-    viewBox: `0 0 ${w} ${h}`,
+    width: w + LEFT,
+    height: h + FOOT,
+    viewBox: `${-LEFT} 0 ${w + LEFT} ${h + FOOT}`,
     role: "img",
     "aria-label": options.aria || "Coordinate plane",
     "font-family": "system-ui, sans-serif",
@@ -60,22 +62,17 @@ function plane(options, width) {
           "stroke-width": zero ? 1.25 : 1,
         }),
       );
-      if (zero) continue;
-      const home = Math.max(other[0], Math.min(other[1], 0));
-      const [tx, ty] = at(flip ? [home, value] : [value, home]);
-      if (flip ? ty < 10 || ty > h - 6 : tx < 10 || tx > w - 10) continue;
+      const [tx, ty] = at(flip ? [x[0], value] : [value, y[0]]);
+      if (flip ? ty < 5 || ty > h - 2 : tx < 4 || tx > w - 4) continue;
       numbers.push(
         svg(
           "text",
           {
-            x: flip ? Math.max(22, tx - 5) : tx,
-            y: flip ? ty + 4 : Math.min(h - 4, ty + 14),
+            x: flip ? -5 : tx,
+            y: flip ? ty + 4 : h + 14,
             "text-anchor": flip ? "end" : "middle",
             "font-size": 11,
             fill: "var(--dim)",
-            stroke: "var(--paper)",
-            "stroke-width": 3,
-            "paint-order": "stroke",
           },
           number(Number(value.toPrecision(6))),
         ),
@@ -96,7 +93,12 @@ function plane(options, width) {
     const reach = Math.ceil(
       Math.max(...x.map(Math.abs), ...y.map(Math.abs)) / gap,
     );
+    const clip = `plane-${Math.random().toString(36).slice(2)}`;
+    root.append(
+      svg("clipPath", { id: clip }, svg("rect", { width: w, height: h })),
+    );
     const mesh = svg("g", {
+      "clip-path": `url(#${clip})`,
       stroke: "var(--c1)",
       "stroke-opacity": 0.3,
       "stroke-width": 1,
@@ -211,7 +213,7 @@ function plane(options, width) {
     const move = (nx, ny) => grab.move(clamp(nx, x), clamp(ny, y));
     handle.grab = {
       frame: root,
-      at: (px, py) => move(px / unit + x[0], y[1] - py / unit),
+      at: (px, py) => move((px - LEFT) / unit + x[0], y[1] - py / unit),
     };
     handle.addEventListener("keydown", (event) => {
       const go = {
