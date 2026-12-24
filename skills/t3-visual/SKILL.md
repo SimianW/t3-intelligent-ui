@@ -12,7 +12,7 @@ First name the one thing the reader pictures wrongly. Draw that, with their expe
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
 
-Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? Is every caption true, and does the last step say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
+Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the captions of every step. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -24,10 +24,11 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `steps([frames], startIndex)` current frame, with play and back. It shows the frame index from 0, so frame 0 is the start and the reply can cite the same numbers. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
 - `point(label, x, y, step)` `[x, y]`, dragged inside `plane({drag:[p]})`.
 - `ask(question, [options], rightIndex, why)` lets the reader commit before seeing. Gives the picked index or -1.
-- `again(label, ({i})=>i===2)` press count, for `random(count)` which returns a repeatable generator. The optional test hides it where chance plays no part.
+- `again(label)` press count, for `random(count)` which returns a repeatable generator.
+- `when(control, ({i})=>i===2)` hides a control in cases where it does nothing.
 
 **Shapes** take `(options, w)`. Compose them freely. Colors are 1 to 6: 1 main, 2 contrast, 3 good, 5 wrong. Surprising is not wrong. Keep one color per thing.
-- `plot({x:[lo,hi], y:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` Leave `y` out to fit it to what is drawn.
+- `plot({x:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` The y axis fits what is drawn. Pass `y:[lo,hi]` only for a curve with a pole.
 - `plane({x, y, vectors:[[dx,dy,label,color,fromX,fromY]], shapes:[{points,label,color,dash}], lines, dots, circles:[[x,y,r,label,color]], matrix:[[a,b],[c,d]], drag})` equal units, `matrix` bends the grid.
 - `surface({f:(x,y)=>z, x, y, paths:[{points:[[x,y]],label,color}], dots:[[x,y,label]]})` turnable, beside its contour map.
 - `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col]], at:{name:col}, range:[from,to], heat:true})` For `values`, marks are `[col,color]`.

@@ -51,6 +51,7 @@ requestAnimationFrame(() =>
 
     // Positions where moving a slider leaves the picture as it was.
     function still(slider, where) {
+      if (slider.closest("[hidden]")) return;
       const count = Math.round((slider.max - slider.min) / slider.step);
       if (count > 60) return;
       let last = null;
@@ -66,6 +67,17 @@ requestAnimationFrame(() =>
     }
 
     snap("Start");
+    // Every caption along the main slider, as text.
+    const lead = sliders.findLast((s) => !s.closest("[hidden]"));
+    const count = lead ? Math.round((lead.max - lead.min) / lead.step) : 0;
+    if (count && count <= 24) {
+      for (let i = 0; i <= count; i++) {
+        put(lead, Number(lead.min) + i * lead.step);
+        const said = [...app.querySelectorAll(".view .note")].map((n) => n.textContent);
+        console.log(`${name(lead)} ${lead.value}: ${said.join(" / ").slice(0, 220)}`);
+      }
+      reset();
+    }
     const cases = groups.length
       ? groups.flatMap((group) => group.map((radio) => radio))
       : [null];
@@ -96,7 +108,8 @@ requestAnimationFrame(() =>
       still(slider, "");
       for (const end of ["min", "max"]) {
         put(slider, slider[end]);
-        if (sheet.childElementCount < 9) snap(`${name(slider)} ${slider.value}`);
+        if (sheet.childElementCount < 9 && !slider.closest("[hidden]"))
+          snap(`${name(slider)} ${slider.value}`);
       }
     }
     app.remove();

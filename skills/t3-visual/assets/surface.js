@@ -141,7 +141,7 @@ function surface(options, width) {
         for (let k = 1; k < points.length; k++) {
           const [a, b] = [points[k - 1], points[k]].map(([u, v]) => spot(u, v, f(u, v)));
           parts.push([
-            Math.min(a[2], b[2]) - lift * 2,
+            Math.min(a[2], b[2]) - lift * (2 + n), // later paths lie on top
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,

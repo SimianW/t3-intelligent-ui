@@ -89,6 +89,25 @@ const cases = {
     await page.getByRole("slider").press("Home");
     assert(await inside());
   },
+  async "a control hides where it does nothing"(open) {
+    const page = await open(
+      `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,
+    );
+    const button = page.getByRole("button", { name: "New" });
+    assert.equal(await button.isVisible(), false);
+    await page.getByText("Random", { exact: true }).click();
+    await button.click();
+    assert.equal(await page.locator(".note").innerText(), "1/1");
+  },
+  async "a heading stays above its own figure"(open) {
+    const page = await open(
+      `show({},(v,w)=>[cells({values:[1,2]},w),note("Heading"),cells({values:[3,4]},w),note("After")])`,
+    );
+    const top = async (t) => (await page.getByText(t, { exact: true }).boundingBox()).y;
+    const [one, two] = await page.locator("svg[role=img]").all();
+    const [a, b] = [await one.boundingBox(), await two.boundingBox()];
+    assert((await top("Heading")) >= a.y + a.height && (await top("Heading")) < b.y);
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,

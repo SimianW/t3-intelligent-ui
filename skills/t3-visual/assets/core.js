@@ -6,6 +6,7 @@ const {
   point,
   ask,
   again,
+  when,
   random,
   split,
   pair,
@@ -334,8 +335,7 @@ const {
   }
 
   // A button that counts its presses, for drawing a fresh random sample.
-  // `when` hides it in cases where a new sample means nothing.
-  function again(label, when) {
+  function again(label) {
     let count = 0;
     const button = el("button", { type: "button" }, String(label));
     const node = el("div", { className: "control again" }, button);
@@ -343,10 +343,15 @@ const {
       count++;
       node.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    return control(node, () => count, undefined, when && ((values) => {
-      node.hidden = !when(values);
-      return count;
-    }));
+    return control(node, () => count);
+  }
+
+  // Hides a control in cases where it has no effect.
+  function when(input, applies) {
+    if (!controls.has(input) || typeof applies !== "function")
+      throw new TypeError("when(control, ({other}) => true or false)");
+    input.applies = applies;
+    return input;
   }
 
   // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
@@ -493,6 +498,12 @@ const {
           !(items[i + 1].matches(".code") && codeWidth(items[i + 1]) + drawn + 28 > width)
         )
           (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
+        // A note right before another figure is that figure's heading.
+        const next = items[i + 1];
+        if (next && text.at(-1)?.matches(".note") && items[i] === text.at(-1)) {
+          text.pop();
+          i--;
+        }
         const figure = items[i - text.length - keys.length];
         if (!text.length) out.push(figure, ...keys);
         else {
@@ -516,6 +527,8 @@ const {
       );
       for (const [key, input] of entries)
         if (input.resolve) values[key] = input.resolve(values);
+      for (const [, input] of entries)
+        if (input.applies) input.node.hidden = !input.applies(values);
       scope = { slots, next: 0, draw, mounted: [] };
       const { mounted } = scope;
       const items = [view(values, width)]
@@ -898,6 +911,7 @@ const {
     point,
     ask,
     again,
+    when,
     random,
     split,
     pair,
