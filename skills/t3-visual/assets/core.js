@@ -454,6 +454,7 @@ const {
       }
     }
 
+    let wideCode = false;
     // Text after a narrow figure fills the space to its right.
     function beside(items) {
       if (width < 560) return items;
@@ -461,9 +462,11 @@ const {
       const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
       for (let i = 0; i < items.length; i++) {
         // Short code stands beside the figure it drives.
+        // Once an option needs the full width, every option keeps that layout.
         if (
           items[i].matches?.(".code") &&
-          codeWidth(items[i]) + span(items[i + 1]) + 28 <= width
+          Number.isFinite(span(items[i + 1])) &&
+          !(wideCode ||= codeWidth(items[i]) + span(items[i + 1]) + 28 > width)
         ) {
           const [source, drawn] = [items[i], items[i + 1]];
           const keys = [];
@@ -564,6 +567,7 @@ const {
     function resize() {
       if (output.clientWidth === width) return;
       width = output.clientWidth;
+      wideCode = false;
       draw();
     }
 
