@@ -1,0 +1,26 @@
+// Waiting lines: queues, stacks and buffers, with the next item first.
+function lanes(options) {
+  const { el, color } = kit;
+  const { rows, empty = "–" } = options;
+  if (!Array.isArray(rows) || !rows.length)
+    throw new TypeError("lanes: give rows:[[name, [item, …], color], …]");
+  const root = el("div", { className: "lanes" });
+  root.setAttribute("role", "group");
+  if (options.aria) root.setAttribute("aria-label", options.aria);
+  for (const [name, items, paint] of rows) {
+    if (!Array.isArray(items))
+      throw new TypeError(`lanes: "${name}" needs a list of items`);
+    const list = el("ol", {});
+    list.setAttribute("aria-label", String(name));
+    for (const item of items) {
+      const [text, own] = Array.isArray(item) ? item : [item];
+      const chip = el("li", {}, String(text));
+      const shade = own ?? paint;
+      if (shade) chip.style.setProperty("--shade", color(shade, "lanes: color"));
+      list.append(chip);
+    }
+    if (!items.length) list.append(el("li", { className: "none" }, empty));
+    root.append(el("div", {}, el("span", {}, String(name)), list));
+  }
+  return root;
+}

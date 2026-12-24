@@ -437,6 +437,9 @@ const {
   }
 
   // Two views side by side when they fit, stacked when they do not.
+  // Once an option needs full-width code, every option keeps that layout.
+  let wideCode = false;
+
   function split(width, left, right, share = 0.5, side = width >= 560) {
     const gap = side && width < 560 ? 12 : 24;
     const room = width - gap;
@@ -449,14 +452,13 @@ const {
       el("div", {}, ...parts(right(b))),
     );
     // Code that would wrap in its column goes above or below instead.
-    if (
-      side &&
-      width >= 560 &&
-      [a, b].some((room, i) =>
-        [...node.children[i].querySelectorAll(".code")].some((c) => codeWidth(c) > room),
-      )
-    )
-      return split(width, left, right, share, false);
+    if (side && width >= 560) {
+      const widths = [a, b].flatMap((room, i) =>
+        [...node.children[i].querySelectorAll(".code")].map((c) => codeWidth(c) > room),
+      );
+      wideCode ||= widths.includes(true);
+      if (wideCode && widths.length) return split(width, left, right, share, false);
+    }
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
@@ -530,7 +532,6 @@ const {
       }
     }
 
-    let wideCode = false;
     // Text after a narrow figure fills the space to its right.
     function beside(items) {
       if (width < 560) return items;
@@ -538,7 +539,6 @@ const {
       const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
       for (let i = 0; i < items.length; i++) {
         // Short code stands beside the figure it drives.
-        // Once an option needs the full width, every option keeps that layout.
         if (
           items[i].matches?.(".code") &&
           Number.isFinite(span(items[i + 1])) &&

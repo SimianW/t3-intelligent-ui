@@ -53,7 +53,7 @@ A view combines small parts. There is no template per subject, and only the part
 | --- | --- |
 | `plot`, `plane`, `surface` | Curves and areas, vectors and matrices, functions of two variables with paths on them |
 | `cells`, `tree`, `memory`, `code` | Arrays and tables, heaps and trees, names pointing at objects, the line that runs |
-| `flow`, `modules`, `tracks` | One path through a process, files and the routes between them, overlapping intervals |
+| `flow`, `modules`, `tracks`, `lanes` | One path through a process, files and the routes between them, overlapping intervals, queues |
 | `bars`, `crowd`, `stats` | Comparisons, shares and counts of cases |
 | `range`, `choice`, `steps`, `point`, `text`, `cell`, `ask`, `again` | Sliders, presets, step-by-step replay, dragging, typed input, picking a cell, predicting, resampling |
 

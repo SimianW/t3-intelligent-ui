@@ -345,6 +345,48 @@ button:focus-visible,
   touch-action: none;
 }
 
+.lanes {
+  display: grid;
+  gap: 8px;
+}
+
+.lanes > div {
+  display: grid;
+  grid-template-columns: minmax(72px, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.lanes ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lanes li {
+  padding: 3px 10px;
+  border: 2px solid var(--shade, var(--dim));
+  border-radius: 7px;
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.lanes .none {
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--dim);
+  font-weight: 400;
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

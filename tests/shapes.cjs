@@ -131,6 +131,28 @@ const cases = {
     await page.getByText("(1, 0)", { exact: true }).click();
     assert.equal(await y(), "0");
   },
+  async "a waiting line lists its items in order"(open) {
+    const page = await open(
+      `show({m:choice("Case",["Full","Empty"])},({m})=>lanes({rows:[["Tasks",m?[]:["one",["two",2]],1]]}))`,
+    );
+    const line = page.getByRole("list", { name: "Tasks" });
+    assert.deepEqual(await line.getByRole("listitem").allInnerTexts(), ["one", "two"]);
+    const height = (await line.boundingBox()).height;
+    await page.getByText("Empty", { exact: true }).click();
+    assert.deepEqual(await line.getByRole("listitem").allInnerTexts(), ["–"]);
+    assert(Math.abs((await line.boundingBox()).height - height) < 1);
+  },
+  async "long code in one option keeps the layout of the next"(open) {
+    const page = await open(
+      `const S=["x = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12","x = 1"];show({m:choice("Case",["Long","Short"])},({m},w)=>split(w,()=>code(S[m]),()=>note("Beside")))`,
+    );
+    const below = async () =>
+      (await page.locator(".note").boundingBox()).y >
+      (await page.locator(".code").boundingBox()).y + 10;
+    const first = await below();
+    await page.getByText("Short", { exact: true }).click();
+    assert.equal(await below(), first);
+  },
   async "a control hides where it does nothing"(open) {
     const page = await open(
       `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,

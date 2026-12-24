@@ -19,6 +19,7 @@ const PARTS = {
   bars: "bars",
   crowd: "bars",
   surface: "surface",
+  lanes: "lanes",
 };
 
 const SHEET = `#app { width: 344px }
