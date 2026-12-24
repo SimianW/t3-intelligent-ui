@@ -12,6 +12,7 @@ function modules(options, width) {
     }),
   }));
   if (!files.size) throw new TypeError("modules: give groups:[[folder, [[file, about, source], …]], …]");
+  const brief = (file) => (/ \/ /.test(file.id) ? file.id : file.id.split("/").pop());
   const find = (id) => {
     const file = files.get(id);
     if (!file) throw new Error(`modules: unknown file "${id}"`);
@@ -163,6 +164,72 @@ function modules(options, width) {
   const rows = narrow
     ? [{ stacks: [ordered], across: [2], widths: [W] }]
     : plan(0).rows;
+  // Within the rows just chosen, put linked folders near each other so lines cross as few cards as they can.
+  const wanted = new Map();
+  for (const edge of edges) {
+    const pair = [String(edge.from.group), String(edge.to.group)];
+    if (pair[0] === pair[1]) continue;
+    const routed = routes.some(({ files: list }) => list.includes(edge.from) && list.includes(edge.to));
+    wanted.set(pair.join("\n"), (wanted.get(pair.join("\n")) ?? 0) + (routed ? 3 : 1));
+  }
+  const orders = (list) =>
+    list.length < 2 ? [list] : list.flatMap((item, i) => orders(list.filter((_, k) => k !== i)).map((rest) => [item, ...rest]));
+  function tangle(plan) {
+    const boxes = new Map();
+    let y = 0;
+    for (const [row, { stacks, across, widths }] of plan.entries()) {
+      let x = 0;
+      let high = 0;
+      stacks.forEach((stack, i) => {
+        let down = y;
+        for (const group of stack) {
+          const h = tall(group, widths[i], Math.min(across[i], group.files.length));
+          boxes.set(group.name, { x, y: down, w: widths[i], h, row });
+          down += h + 14;
+        }
+        high = Math.max(high, down - y);
+        x += widths[i] + GAP;
+      });
+      y += high + GAP;
+    }
+    const middle = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+    let price = 0;
+    for (const [key, weight] of wanted) {
+      const [from, to] = key.split("\n");
+      const [p, q] = [middle(boxes.get(from)), middle(boxes.get(to))];
+      price += weight * Math.hypot(p[0] - q[0], p[1] - q[1]);
+      // People read from left to right, so a caller belongs before what it calls.
+      if (q[0] < p[0] - 40 && boxes.get(from).row === boxes.get(to).row) price += weight * 1000;
+      for (const [name, b] of boxes) {
+        if (name === from || name === to) continue;
+        for (let t = 0.05; t < 1; t += 0.05) {
+          const [x, yy] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          if (x > b.x && x < b.x + b.w && yy > b.y && yy < b.y + b.h) price += weight * 40;
+        }
+      }
+    }
+    return price;
+  }
+  if (!narrow && wanted.size)
+    for (let pass = 0; pass < 2; pass++)
+      rows.forEach((row, r) => {
+        if (row.stacks.length > 5) return;
+        const spots = row.stacks.map((_, i) => i);
+        const stacked = row.stacks.map((stack) => (stack.length <= 4 ? orders(stack) : [stack]));
+        let best = { price: tangle(rows), row };
+        const tryRow = (next) => {
+          const price = tangle(rows.map((old, k) => (k === r ? next : old)));
+          if (price < best.price - 1) best = { price, row: next };
+        };
+        for (const order of orders(spots))
+          tryRow({ ...row, stacks: order.map((i) => row.stacks[i]), across: order.map((i) => row.across[i]), widths: order.map((i) => row.widths[i]) });
+        const base = best.row;
+        base.stacks.forEach((stack, i) => {
+          if (stack.length > 4) return;
+          for (const order of orders(stack)) tryRow({ ...best.row, stacks: best.row.stacks.map((old, k) => (k === i ? order : old)) });
+        });
+        rows[r] = best.row;
+      });
   const board = el("div", { className: narrow ? "modules narrow" : "modules" });
   const homes = new Map();
   for (const { stacks, across, widths } of rows) {
@@ -190,14 +257,14 @@ function modules(options, width) {
       const calls = file.uses.filter((e) => !e.dash);
       for (const edge of narrow ? file.uses.filter((e) => e.dash) : [])
         chip.append(
-          el("small", {}, `⇢ ${edge.label || "event"} (${edge.to.id.split("/").pop()})`),
+          el("small", {}, `⇢ ${edge.label || "event"} (${brief(edge.to)})`),
         );
       if (narrow && calls.length)
         chip.append(
           el(
             "small",
             { className: "uses" },
-            "→ " + [...new Set(calls.map((e) => e.to.id.split("/").pop()))].join(", "),
+            "→ " + [...new Set(calls.map((e) => brief(e.to)))].join(", "),
           ),
         );
       chip.setAttribute("aria-pressed", String(file === chosen && !route));
@@ -238,6 +305,22 @@ function modules(options, width) {
       const r = chips.get(file).getBoundingClientRect();
       return { l: r.left - frame.left, r: r.right - frame.left, t: r.top - frame.top, b: r.bottom - frame.top };
     };
+    // Of the ways to draw a line, take the first that passes behind the fewest other files.
+    const clearest = (shapes, from, to) => {
+      const others = [...chips.keys()].filter((file) => file !== from && file !== to).map(box);
+      const probe = svg("path", {});
+      const counted = shapes.map((shape) => {
+        probe.setAttribute("d", shape);
+        const long = probe.getTotalLength();
+        let hits = 0;
+        for (let at = 0; at <= long; at += 6) {
+          const p = probe.getPointAtLength(at);
+          if (others.some((b) => p.x > b.l - 2 && p.x < b.r + 2 && p.y > b.t - 2 && p.y < b.b + 2)) hits++;
+        }
+        return { shape, hits };
+      });
+      return counted.reduce((best, next) => (next.hits < best.hits ? next : best)).shape;
+    };
     const line = (file) => chips.get(file).closest(".module-row");
     const level = (a, b) => line(a) === line(b);
     const lit = (e) => (route ? follows(e) : e.from === chosen || e.to === chosen);
@@ -270,7 +353,18 @@ function modules(options, width) {
         turn = -90;
       } else if (b.t > a.b + 24 && Math.abs(ax - bx) > 8 && !level(from, to)) {
         const bend = (b.t - a.b) / 2;
-        d = `M${ax} ${a.b}C${ax} ${a.b + bend} ${bx} ${b.t - bend} ${bx} ${b.t - 7}`;
+        const turnAt = (y) => {
+          const s = Math.sign(bx - ax) * Math.min(10, Math.abs(bx - ax) / 2);
+          return `M${ax} ${a.b}V${y - 10}Q${ax} ${y} ${ax + s} ${y}H${bx - s}Q${bx} ${y} ${bx} ${y + 10}V${b.t - 7}`;
+        };
+        d = clearest(
+          [
+            `M${ax} ${a.b}C${ax} ${a.b + bend} ${bx} ${b.t - bend} ${bx} ${b.t - 7}`,
+            ...(bend > 14 ? [turnAt(b.t - 22), turnAt(a.b + 22)] : []),
+          ],
+          from,
+          to,
+        );
         tip = [bx, b.t];
         turn = 90;
       } else if (b.l > a.r + 8 || a.l > b.r + 8) {
@@ -278,7 +372,19 @@ function modules(options, width) {
         const [sx, tx] = right ? [a.r, b.l] : [a.l, b.r];
         const [sy, ty] = [(a.t + a.b) / 2, (b.t + b.b) / 2];
         const bend = Math.max(14, Math.abs(tx - sx) / 2) * (right ? 1 : -1);
-        d = `M${sx} ${sy}C${sx + bend} ${sy} ${tx - bend} ${ty} ${tx - (right ? 7 : -7)} ${ty}`;
+        const way = right ? 1 : -1;
+        const turnAt = (x) => {
+          const s = Math.sign(ty - sy) * Math.min(10, Math.abs(ty - sy) / 2);
+          return `M${sx} ${sy}H${x - 10 * way}Q${x} ${sy} ${x} ${sy + s}V${ty - s}Q${x} ${ty} ${x + 10 * way} ${ty}H${tx - 7 * way}`;
+        };
+        d = clearest(
+          [
+            `M${sx} ${sy}C${sx + bend} ${sy} ${tx - bend} ${ty} ${tx - 7 * way} ${ty}`,
+            ...(Math.abs(tx - sx) > 44 && Math.abs(ty - sy) > 4 ? [turnAt(tx - 21 * way), turnAt(sx + 21 * way)] : []),
+          ],
+          from,
+          to,
+        );
         tip = [tx, ty];
         turn = right ? 0 : 180;
       } else {
@@ -365,13 +471,20 @@ function modules(options, width) {
     return edge?.dash ? ` ⇢ ${edge.label} ⇢ ` : " → ";
   };
   const path = route && el("p", { className: "path" });
-  if (path) tabs.append(path);
+  if (path && !narrow) tabs.append(path);
   route?.files.forEach((file, i) =>
     path.append(
       ...(i ? [between(route.files[i - 1], file)] : []),
-      el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`,
+      el("b", {}, String(i + 1)), ` ${brief(file)}`,
     ),
   );
+  // The files already carry these numbers, so the line only stays when it fits beside the buttons.
+  if (path && !narrow)
+    kit.mounted(() => {
+      const first = tabs.firstChild.getBoundingClientRect();
+      const last = path.getBoundingClientRect();
+      if (last.top > first.bottom - 4 || last.height > first.height + 4) path.remove();
+    });
   return el(
     "div",
     { className: "stack" },

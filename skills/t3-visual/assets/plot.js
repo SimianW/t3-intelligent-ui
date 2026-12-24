@@ -423,7 +423,7 @@ function plot(given, width) {
       svg("path", {
         d: "M" + outline.join("L") + "z",
         fill: color(area.color ?? 1),
-        "fill-opacity": 0.32,
+        "fill-opacity": 0.24,
       }),
     );
   }

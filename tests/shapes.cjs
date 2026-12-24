@@ -458,6 +458,28 @@ const cases = {
     if (page.viewportSize().width < 480) return;
     assert.equal(await page.locator(".modules > svg path[fill=none]").count(), 2);
   },
+  async "a map keeps callers on the left and names events on a phone"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["core",[["core.js"]]],["jobs",[["job.js / cron.js"]]],["store",[["db.js"]]]],edges:[["core.js","job.js / cron.js","saved",true],["core.js","db.js"]],routes:[["All",["core.js","job.js / cron.js"]]]},w))`,
+    );
+    const left = (name) => page.locator(".module button", { hasText: name }).first().evaluate((n) => n.getBoundingClientRect().left);
+    if (page.viewportSize().width < 480) assert.equal(await page.getByText("⇢ saved (job.js / cron.js)").count(), 1);
+    else assert((await left("core.js")) < (await left("job.js")));
+  },
+  async "Chinese lines break between words and a number keeps its unit"(open) {
+    const page = await open(`show({},()=>note("按行遍历时要从内存搬，发 37,000 元比发 36,000 元到手少了 1,410 元"))`);
+    const pieces = await page.locator(".note").evaluate((n) => {
+      const out = [];
+      let part = "";
+      for (const node of n.childNodes) {
+        if (node.nodeName === "WBR") { out.push(part); part = ""; } else part += node.textContent;
+      }
+      return [...out, part];
+    });
+    assert(pieces.includes("遍历") || pieces.some((p) => p.startsWith("遍历")), pieces.join("|"));
+    assert(pieces.some((p) => p.includes("1,410 元")), pieces.join("|"));
+    assert(pieces.some((p) => p.startsWith("内存")), pieces.join("|"));
+  },
 };
 
 async function sheet(browser) {

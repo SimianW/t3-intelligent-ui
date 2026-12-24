@@ -46,6 +46,29 @@ const {
       .join("");
   }
 
+  // Chinese has no spaces, so browsers may break inside a word. Mark the places between words instead.
+  const reader = globalThis.Intl?.Segmenter && new Intl.Segmenter("zh", { granularity: "word" });
+  function words(text) {
+    if (!reader || !/[\u3400-\u9fff]/.test(text)) return [text];
+    const parts = [];
+    for (const { segment } of reader.segment(text)) {
+      const last = parts.at(-1) ?? "";
+      const joins =
+        !parts.length ||
+        /^[\s，。、；：！？）」』”’%.,:;!?)\]]/.test(segment) ||
+        /[（「『“‘(\[]$/.test(last) ||
+        // Keep a number with its unit and short latin runs whole.
+        (/[\dA-Za-z.,+−-]$/.test(last) && /^[\dA-Za-z.,%_]/.test(segment)) ||
+        (/\d\s?$/.test(last) && /^[\u3400-\u9fff]/.test(segment) && segment.length <= 2) ||
+        // The dictionary misses some words and returns them letter by letter.
+        (/^[\u3400-\u9fff]$/.test(last) && /^[\u3400-\u9fff]{1,3}$/.test(segment));
+      if (joins) parts[Math.max(0, parts.length - 1)] = last + segment;
+      else parts.push(segment);
+    }
+    return parts;
+  }
+  const flow = (text) => words(text).flatMap((part, i) => (i ? [document.createElement("wbr"), part] : [part]));
+
   function rich(text) {
     return emphasis(widenChineseMarks(String(text)));
   }
@@ -58,8 +81,9 @@ const {
         if (/^\*\*[^*]+\*\*$/.test(part))
           return el("strong", {}, ...emphasis(part.slice(2, -2)));
         if (/^`[^`]+`$/.test(part)) return el("code", {}, part.slice(1, -1));
-        return part;
-      });
+        return flow(part);
+      })
+      .flat();
   }
 
   function control(node, read, write, resolve) {
@@ -113,8 +137,8 @@ const {
     return control(
       el(
         "div",
-        { className: "control range" },
-        el("label", { htmlFor: id }, String(label)),
+        { className: "control range", style: roomFor(label, 220) },
+        el("label", { htmlFor: id }, ...flow(String(label))),
         track.node,
         el("div", { className: "nudge" }, less, output, more),
       ),
@@ -125,6 +149,10 @@ const {
       },
     );
   }
+
+  // A long name takes a wider share of the row instead of squeezing its slider.
+  const roomFor = (label, track) =>
+    `flex-basis: ${Math.ceil(Math.min(300, kit.textWidth(label, "13px system-ui")) + track)}px`;
 
   // A slider drawn as a line with a knob. Dots mark the stops while there are few enough to aim at.
   function rail(input) {
@@ -259,8 +287,8 @@ const {
     return control(
       el(
         "div",
-        { className: "control steps" },
-        ...(label ? [el("span", {}, String(label))] : []),
+        { className: "control steps", style: roomFor(label, 300) },
+        ...(label ? [el("span", {}, ...flow(String(label)))] : []),
         el("div", { className: "player" }, back, play, next),
         track.node,
         output,
@@ -582,7 +610,16 @@ const {
     }
     // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
     scope.mounted.push(() => {
-      if (alike([...board.children])) return;
+      if (alike([...board.children])) {
+        // Grids of different length start at the same place, so equal positions sit across from each other.
+        for (let k = 0; k < lines; k++) {
+          const grids = cards.map((card) => card.children[k]);
+          if (!grids.every((node) => node.matches("svg[data-grid]"))) continue;
+          const most = Math.max(...grids.map((node) => node.clientWidth));
+          for (const node of grids) node.style.marginInline = `${Math.max(0, (node.parentNode.clientWidth - 28 - most) / 2)}px auto`;
+        }
+        return;
+      }
       for (const panel of board.children) {
         const drawings = panel.querySelectorAll(":scope > :not(h3)");
         if (drawings.length === 1 && drawings[0].matches("svg") && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
@@ -637,7 +674,24 @@ const {
       }
     }
 
+    function mergeNames() {
+      // "Split tax" on the curve and "Split tax: only the part above" in a legend are one entry.
+      const drawn = [...output.querySelectorAll(".plot-names > span")];
+      for (const key of output.querySelectorAll(".legend > span")) {
+        const long = key.textContent.trim();
+        const paint = key.querySelector("circle, path")?.getAttribute("fill") ?? "";
+        const same = drawn.find((name) => {
+          const short = name.textContent.trim();
+          return long.length > short.length && long.startsWith(short) && name.querySelector("path").getAttribute("stroke") === paint;
+        });
+        if (!same) continue;
+        same.lastChild.replaceChildren(...flow(long));
+        key.remove();
+      }
+    }
+
     function dropRepeatedNames() {
+      mergeNames();
       const named = new Set(
         [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
       );
@@ -732,6 +786,9 @@ const {
     // The key goes under the drawing it explains, so the drawing comes right after the conclusion.
     function sink(items) {
       const out = [...items];
+      const drawing = (node) => node.matches?.("svg, .stack, .panels, .split, .scroll, .plot, .lanes");
+      // A phone shows one drawing at a time, and a key for several drawings belongs above them all.
+      if (width < 560 || out.filter(drawing).length > 1) return out;
       for (let i = 0; i < out.length - 1; i++)
         if (out[i].matches?.(".legend") && out[i + 1].matches?.("svg, .stack, .panels, .split, .scroll")) {
           [out[i], out[i + 1]] = [out[i + 1], out[i]];
@@ -746,6 +803,19 @@ const {
       const [first, second, ...rest] = items;
       if (!first.matches?.(".note")) return beside(items);
       first.classList.add("lead");
+      if (second?.matches?.(".stats") && width < 560 && !second.querySelector(".matrix")) {
+        const cells = [...second.children];
+        const room = width / Math.min(3, cells.length) - 14;
+        const tight = cells.some(
+          (cell) =>
+            kit.textWidth(cell.firstChild.textContent, "13px system-ui") > room ||
+            kit.textWidth(cell.lastChild.textContent, "600 20px system-ui") > room,
+        );
+        if (tight || held.get("lines")) {
+          held.set("lines", true);
+          second.classList.add("lines");
+        }
+      }
       if (!second?.matches?.(".stats") || width < 560 || second.childElementCount > 3)
         return [first, ...beside(items.slice(1))];
       // Numbers with short names sit beside the conclusion. Longer names would wrap and lose their line,
@@ -820,6 +890,12 @@ const {
         box.addEventListener("scroll", mark, { passive: true });
         mark();
       }
+      for (const block of output.querySelectorAll(".code")) {
+        // A slightly smaller size is easier to read than a line that breaks.
+        const need = codeWidth(block);
+        const have = block.clientWidth;
+        if (have && need > have && have / need > 0.8) block.style.fontSize = `${Math.floor((120 * have) / need) / 10}px`;
+      }
       for (const run of mounted) run();
       if (focused >= 0)
         output
@@ -873,10 +949,11 @@ const {
 
   function legend(rows) {
     return kit.legend(
-      rows.map(([label, value]) => ({
+      rows.map(([label, value, dash]) => ({
         label,
         color: kit.color(value, "legend: color"),
-        dot: true,
+        dash,
+        dot: !dash,
       })),
     );
   }
@@ -899,7 +976,7 @@ const {
         el(
           "div",
           {},
-          el("dt", {}, String(label)),
+          el("dt", {}, ...flow(String(label))),
           el(
             "dd",
             {},
@@ -1123,7 +1200,7 @@ const {
                   "stroke-dasharray": dash ? "5 3" : null,
                 }),
           );
-          return el("span", {}, key, el("span", {}, String(label)));
+          return el("span", {}, key, el("span", {}, ...flow(String(label))));
         }),
       );
     }
@@ -1150,6 +1227,8 @@ const {
       el,
       svg,
       rich,
+      words,
+      flow,
       textWidth,
       fit,
       color,

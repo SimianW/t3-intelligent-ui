@@ -132,6 +132,7 @@ function network(options, width) {
     }
   } else {
     let spots;
+    let upright = false;
     if (place)
       spots = nodes.map((node) => {
         const spot = place[node.id];
@@ -145,10 +146,25 @@ function network(options, width) {
       if (!memo.has(key)) memo.set(key, spread());
       spots = memo.get(key);
     }
+    // On a phone, words on a level edge need room between its nodes. If they lack it, turn the graph upright.
+    if (W < 480) {
+      const across = Math.max(...spots.map((s) => s[0])) - Math.min(...spots.map((s) => s[0]));
+      const down = Math.max(...spots.map((s) => s[1])) - Math.min(...spots.map((s) => s[1]));
+      const unit = Math.min(150, (W - widest - 12) / (across || 1));
+      const squeezed = edges.some(({ a, b, label }) => {
+        const [p, q] = [spots[size.get(a)], spots[size.get(b)]];
+        const flat = Math.abs(p[1] - q[1]) < 0.3 * Math.abs(p[0] - q[0]);
+        return label && flat && Math.abs(p[0] - q[0]) * unit < (a.w + b.w) / 2 + textWidth(label, SMALL) + 16;
+      });
+      if (squeezed && down < across) {
+        spots = spots.map(([x, y]) => [y, x]);
+        upright = true;
+      }
+    }
     const low = [0, 1].map((axis) => Math.min(...spots.map((s) => s[axis])));
     const span = [0, 1].map((axis) => Math.max(...spots.map((s) => s[axis])) - low[axis]);
     const stretch = span[0] ? Math.min(place ? 150 : 140, (W - widest - 12) / span[0]) : 0;
-    const rise = Math.min(place ? 92 : 104, Math.max(76, stretch || 92));
+    const rise = upright ? 66 : Math.min(place ? 92 : 104, Math.max(76, stretch || 92));
     nodes.forEach((node, i) => {
       node.x = (spots[i][0] - low[0]) * stretch + widest / 2 + 4;
       node.y = (spots[i][1] - low[1]) * rise;
@@ -276,6 +292,10 @@ function network(options, width) {
         [0, under, `↑ ${name}`],
         [-node.w / 2 - wide - 3, 0, `${name} →`],
         [node.w / 2 + wide + 3, 0, `← ${name}`],
+        [node.w / 2 + wide * 0.5, -H / 2 - 12, `↙ ${name}`],
+        [-node.w / 2 - wide * 0.5, -H / 2 - 12, `${name} ↘`],
+        [node.w / 2 + wide * 0.5, under, `↖ ${name}`],
+        [-node.w / 2 - wide * 0.5, under, `${name} ↗`],
       ].map(([dx, dy, words], i) => {
         const [x, y] = [node.x + dx, node.y + dy];
         const box = [x - wide, y - 8, x + wide, y + 8];

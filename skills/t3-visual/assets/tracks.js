@@ -152,13 +152,19 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       height: `${LANE - 4}px`,
       whiteSpace: "nowrap",
     });
+    // The line sits between two blocks. In a step-by-step chart, show which one it has just finished.
+    if (steps && at != null) {
+      if (item.end === at || (item.start < at && item.end > at))
+        Object.assign(node.style, { boxShadow: `0 0 0 1.5px ${item.stroke}`, fontWeight: "600" });
+      else if (item.start >= at) node.style.opacity = 0.5;
+    }
     if (item.start < lo) node.style.borderLeftStyle = "dashed";
     if (item.end > hi) node.style.borderRightStyle = "dashed";
     let [from, to] = [item.from, item.to];
     const cut = at == null ? -1 : px(at);
     if (cut > from && cut < to)
       [from, to] = cut - from > to - cut ? [from, cut] : [cut, to];
-    const fitsIn = (text) => textWidth(text) + 14 <= to - from;
+    const fitsIn = (text) => textWidth(text) + (from === cut ? 18 : 14) <= to - from;
     const short = Boolean(item.label) && (steps || (marked(item.start) && marked(item.end)));
     // A tight block takes a slightly smaller name before the name has to move below the bar.
     const tight = short && !fitsIn(item.label) && textWidth(item.label) * 0.92 + 4 <= to - from;
@@ -170,7 +176,7 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
         box(
           {
             position: "absolute",
-            left: `${from - item.from + (tight || two ? 1 : 5)}px`,
+            left: `${from - item.from + (tight || two ? 1 : from === cut ? 9 : 5)}px`,
             lineHeight: LANE > 24 && !two ? "32px" : two ? "15px" : "18px",
             ...(tight || two ? { fontSize: "11px" } : {}),
             ...(two ? { width: `${item.to - item.from - 4}px`, left: "1px", whiteSpace: "normal", textAlign: "center" } : {}),
@@ -240,7 +246,19 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       title,
       track,
       ...(keys.length
-        ? [box({ display: "flex", flexWrap: "wrap", gap: "2px 12px" }, ...keys)]
+        ? [
+            box(
+              {
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "2px 12px",
+                ...(keys.length === 1
+                  ? { marginLeft: `${Math.min(items.find((item) => !item.captioned).from, W - 120)}px` }
+                  : {}),
+              },
+              ...keys,
+            ),
+          ]
         : []),
     );
   }

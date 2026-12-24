@@ -81,6 +81,7 @@ function cells(options, width) {
     "font-family": "system-ui, sans-serif",
   });
   root.style.display = "block";
+  root.dataset.grid = "";
   const left = (c) => side + 1 + starts[c];
   const upper = (r) => top + 1 + r * tall;
   const write = (value, tx, ty, attributes = {}) => {
@@ -277,8 +278,22 @@ function folded(options, rows, count, fits, width, side) {
   const flat = Boolean(options.values);
   const names = options.colLabels ?? (flat ? Array.from({ length: count }, (_, c) => c) : null);
   const stack = kit.el("div", { className: "stack" });
-  for (let from = 0; from < count; from += each) {
-    const here = (c) => c >= from && c < from + each;
+  // When the first row names groups, such as a city per run of columns, a group stays on one line if it can.
+  const starts = [0];
+  while (starts.at(-1) + fits < count) {
+    const from = starts.at(-1);
+    let cut = Math.min(from + (lines * each >= count ? each : fits), count);
+    const border = (c) => rows[0][c] !== rows[0][c - 1];
+    const runs = rows.length > 1 && new Set(rows[0]).size < count / 1.5;
+    if (runs) for (let c = Math.min(from + fits, count - 1); c > from + 1; c--) if (border(c)) { cut = c; break; }
+    if (cut >= count) break;
+    starts.push(cut);
+  }
+  const ends = [...starts.slice(1), count];
+  const most = Math.max(...starts.map((from, i) => ends[i] - from));
+  for (const [line, from] of starts.entries()) {
+    const to = ends[line];
+    const here = (c) => c >= from && c < to;
     const marks = (options.marks ?? [])
       .map((mark) => (flat ? [0, ...mark] : mark))
       .filter(([, c]) => here(c))
@@ -294,11 +309,11 @@ function folded(options, rows, count, fits, width, side) {
         {
           ...options,
           values: undefined,
-          rows: rows.map((row) => Array.from({ length: Math.min(each, count - from) }, (_, c) => row[from + c])),
-          colLabels: names?.slice(from, from + each),
+          rows: rows.map((row) => Array.from({ length: to - from }, (_, c) => row[from + c])),
+          colLabels: names?.slice(from, to),
           marks,
           at,
-          size: Math.min(options.size ?? 60, (width - side - 2) / each),
+          size: Math.min(options.size ?? 60, (width - side - 2) / most),
         },
         width,
       ),

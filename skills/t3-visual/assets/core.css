@@ -27,6 +27,16 @@ body {
   overflow-wrap: anywhere;
 }
 
+.note,
+.panel > h3,
+.stats dt,
+.legend,
+.plot-names,
+.control > label,
+.control > span:first-child {
+  word-break: keep-all;
+}
+
 #app,
 .visual,
 .view {
@@ -75,7 +85,7 @@ body {
 }
 
 .range > label {
-  max-width: 45%;
+  max-width: 55%;
   line-height: 1.25;
 }
 
@@ -182,6 +192,7 @@ input[type="range"]:active::-webkit-slider-thumb {
     0 0 0 6px color-mix(in srgb, var(--c1) 28%, transparent);
 }
 
+
 .choice {
   display: flex;
   flex-wrap: wrap;
@@ -211,6 +222,13 @@ input[type="range"]:active::-webkit-slider-thumb {
   border: 1px solid transparent;
   border-radius: 6px;
   color: var(--dim);
+}
+
+@media (max-width: 480px) {
+  .choice span {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
 }
 
 .choice input:checked + span {
@@ -520,6 +538,20 @@ button:focus-visible,
 
 .headline .stats dt {
   white-space: nowrap;
+}
+
+.stats.lines {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 16px;
+  align-items: baseline;
+}
+
+.stats.lines > div {
+  display: contents;
+}
+
+.stats.lines dd {
+  font-size: 17px;
 }
 
 .strip.stats {
@@ -899,6 +931,8 @@ details[open] > summary {
 }
 
 .path {
+  flex: 0 1 auto;
+  min-width: 0;
   text-wrap: balance;
   margin: 0 0 0 8px;
   font: 12px/1.8 var(--font-mono, ui-monospace, monospace);

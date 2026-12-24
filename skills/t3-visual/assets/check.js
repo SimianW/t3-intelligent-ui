@@ -1,7 +1,8 @@
 // Measures the figure the way a reader meets it, before the sheet of states below.
 function survey(app) {
   const WIDE = 728;
-  const SCREEN = 640;
+  // Leaves room under the figure for the first lines of the reply.
+  const SCREEN = 560;
   const CELL = 8;
   const origin = app.getBoundingClientRect();
   const tall = Math.ceil(app.scrollHeight);

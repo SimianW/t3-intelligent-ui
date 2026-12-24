@@ -15,21 +15,26 @@ function sequence(options, width) {
   if (!Number.isInteger(now) || now < 0 || now > messages.length)
     throw new RangeError(`sequence: at counts the messages sent so far, from 0 to ${messages.length}`);
 
-  function wrap(words, room, font) {
+  function wrap(text, room, font) {
     const lines = [];
     let line = "";
-    for (const part of String(words).match(/[\u2e80-\u9fff\uff00-\uffef]|[^\s\u2e80-\u9fff\uff00-\uffef]+|\s+/g) ?? []) {
-      if (line && textWidth((line + part).trim(), font) > room) {
-        if (/^[，。、；：！？）」』]$/.test(part)) {
-          lines.push(line.trim() + part);
-          line = "";
-          continue;
-        }
+    const pieces = kit.words(String(text)).flatMap((word) => word.match(/\S+\s*|\s+/g) ?? []);
+    const add = (piece) => {
+      if (line && textWidth((line + piece).trim(), font) > room) {
         lines.push(line.trim());
         line = "";
       }
-      line += part;
-    }
+      if (textWidth(piece.trim(), font) > room && piece.length > 1) for (const letter of piece) letterwise(letter);
+      else line += piece;
+    };
+    const letterwise = (letter) => {
+      if (line && textWidth(line + letter, font) > room) {
+        lines.push(line.trim());
+        line = "";
+      }
+      line += letter;
+    };
+    pieces.forEach(add);
     if (line.trim()) lines.push(line.trim());
     return lines;
   }
