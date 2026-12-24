@@ -3,15 +3,16 @@ name: t3-visual
 description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
 ---
 
-First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One figure usually beats three. Then hold it to these:
+First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One kind of figure usually beats two. Then hold it to these:
 
 - **Their own case.** Do not only replay the given input. Let the reader switch to an input that behaves, and to one that takes the other branch.
 - **One set of numbers.** Every number and claim in the reply can be seen or set in the figure. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
-- **No skipped step.** One frame per change where they guessed wrong. Merge the bookkeeping around it. At a choice, show the options not taken with their values.
-- **Leave a trail.** Nobody should have to remember the previous position. Keep both sides of a comparison in view at the same step, and keep earlier states too: finished rounds, a faint path, a value plotted over the steps, a growing list of operations. Code stays whole, with the current line lit.
-- **Follow it to the end.** No control position may leave the picture unchanged, stale or off the edge. Axes hold still while a control moves and fit what moves. Captions change with the state.
+- **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values. Show code whole, with the current line lit.
+- **Named parts.** Every color, row and column says what it is. A color means one thing. Axes fit what moves and hold still.
 
-Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. Preview the printed path, look at it, fix what is wrong, then `html_render` it with a title and the preview's contentHeight. If building keeps failing, answer in text.
+Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
+
+Preview both at once, `check.html` at width 1120. Read each state as the reader would: is its caption true there, is the first state before anything happened, does the last say it is done? Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -41,4 +42,4 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 
-The reply must stand alone without the figure: answer first, then the reason, then what to try in the figure and what each preset shows. Cut every table and list the figure already shows. Give side findings one line each.
+The reply must stand alone without the figure, and be short: the answer, the reason they went wrong, then what each option in the figure shows. Compare every sentence about an example with its state in `check.html`. Cut tables and steps the figure already shows, and theory, history or alternatives they did not ask for. Give side findings one line each.

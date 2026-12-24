@@ -21,7 +21,13 @@ const PARTS = {
   surface: "surface",
 };
 
-function documentFor(source) {
+const SHEET = `#app { width: 344px }
+#sheet { display: grid; grid-template-columns: repeat(auto-fill, 344px); gap: 28px 24px; align-items: start }
+.state { display: grid; gap: 12px }
+.state > b { padding: 2px 8px; background: var(--ink); color: var(--paper) }
+[role="alert"] { color: var(--c5); font-weight: 600; white-space: pre-line }`;
+
+function documentFor(source, sheet) {
   if (!source.trim())
     throw new Error("Supply a view on stdin or pass a .js file.");
   const used = new Set(
@@ -46,7 +52,7 @@ if (!document.getElementById("app").childElementCount) throw Error("Empty view: 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Interactive explanation</title>
-<style>${asset("core.css")}</style>
+<style>${asset("core.css")}${sheet ? SHEET : ""}</style>
 </head>
 <body>
 <main id="app"></main>
@@ -59,7 +65,7 @@ window.addEventListener("error", event => {
   document.getElementById("app").replaceChildren(error);
 });
 </script>
-<script>${script.replace(/<(?=!--|\/script)/gi, "\\x3c")}</script>
+<script>${script.replace(/<(?=!--|\/script)/gi, "\\x3c")}</script>${sheet ? `\n<script>${asset("check.js")}</script>` : ""}
 </body>
 </html>
 `;
@@ -68,10 +74,15 @@ window.addEventListener("error", event => {
 try {
   const args = process.argv.slice(2);
   if (args.length > 1) throw new Error("Usage: node build.mjs [view.js]");
-  const html = documentFor(readFileSync(args[0] ?? 0, "utf8"));
-  const output = join(mkdtempSync(join(tmpdir(), "t3-visual-")), "view.html");
-  writeFileSync(output, html, { mode: 0o600 });
-  console.log(output);
+  const source = readFileSync(args[0] ?? 0, "utf8");
+  const folder = mkdtempSync(join(tmpdir(), "t3-visual-"));
+  const write = (name, html) => {
+    writeFileSync(join(folder, name), html, { mode: 0o600 });
+    return join(folder, name);
+  };
+  // check.html shows the same view with its controls moved to their ends.
+  write("check.html", documentFor(source, true));
+  console.log(write("view.html", documentFor(source)));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

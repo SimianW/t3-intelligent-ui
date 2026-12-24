@@ -140,6 +140,20 @@ const cases = {
   },
 };
 
+async function sheet(browser) {
+  const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
+  const view = build(
+    `show({m:choice("Mode",["A","B"]),n:range("n",0,3)},({m,n})=>note(["A","B"][m]+Math.min(n,2)))`,
+  );
+  await page.goto(view.replace("view.html", "check.html"));
+  await page.locator("#sheet").waitFor();
+  assert.deepEqual(await page.locator(".state .note").allTextContents(), ["A0", "A0", "A2", "B0", "B2"]);
+  const warning = await page.getByRole("alert").innerText();
+  assert(warning.includes("n (A): nothing changes at 3") && warning.includes("n (B)"));
+  await page.close();
+  console.log("the check sheet shows both ends and flags a dead position");
+}
+
 const mistakes = {
   'show({},(v,w)=>cells({values:[1],marks:[[4,1]]},w))': "outside the grid",
   'show({},(v,w)=>memory({frames:[["m",{a:"@x"}]],heap:{}},w))': "no entry in heap",
@@ -169,6 +183,7 @@ const mistakes = {
         console.log(width, name);
       }
     }
+    await sheet(browser);
     for (const [source, message] of Object.entries(mistakes)) {
       const page = await browser.newPage();
       await page.goto(build(source));
