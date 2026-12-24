@@ -561,6 +561,40 @@ details[open] > summary {
   color: var(--c1);
 }
 
+.module .on {
+  padding-right: 34px;
+  border-color: var(--c1);
+}
+
+.module .on i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--c1);
+  color: var(--paper);
+  font: 600 12px/20px var(--font-sans, system-ui);
+  text-align: center;
+}
+
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.routes button {
+  padding: 4px 12px;
+}
+
+.routes [aria-pressed="true"] {
+  border-color: var(--c1);
+  background: color-mix(in srgb, var(--c1) 18%, var(--paper));
+}
+
 .module .quiet > * {
   opacity: 0.55;
 }

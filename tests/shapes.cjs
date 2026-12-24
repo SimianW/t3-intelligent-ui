@@ -110,6 +110,15 @@ const cases = {
     await page.locator(".module-links button", { hasText: "a.js" }).click();
     assert.equal(await page.locator(".chosen").innerText().then((t) => t.split("\n")[0]), "a.js");
   },
+  async "a named route numbers its files"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["app",[["a.js"],["b.js"],["c.js"]]]],edges:[["a.js","b.js"],["c.js","b.js"]],routes:[["Go",["a.js","b.js","c.js"]]]},w))`,
+    );
+    const go = page.getByRole("button", { name: "Go" });
+    assert.deepEqual(await page.locator(".module .on i").allTextContents(), ["1", "2", "3"]);
+    await go.click();
+    assert.equal(await page.locator(".module .on").count(), 0);
+  },
   async "shares add up and dots match their counts"(open) {
     const page = await open(
       `show({},(v,w)=>[bars({items:[["All",[["x",1,1],["y",3,2]]]],share:true},w),crowd({groups:[["x",7,1],["y",13]]},w)])`,

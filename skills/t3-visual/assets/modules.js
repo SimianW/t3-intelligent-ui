@@ -18,8 +18,8 @@ function modules(options, width) {
     if (!file) throw new Error(`modules: unknown file "${id}"`);
     return file;
   };
-  const edges = (options.edges ?? []).map(([a, b, label = ""]) => {
-    const edge = { from: find(a), to: find(b), label: String(label) };
+  const edges = (options.edges ?? []).map(([a, b, label = "", dash]) => {
+    const edge = { from: find(a), to: find(b), label: String(label), dash };
     edge.from.uses.push(edge);
     edge.to.users.push(edge);
     return edge;
@@ -27,11 +27,30 @@ function modules(options, width) {
   const marks = new Map(
     Object.entries(options.marks ?? {}).map(([id, c]) => [find(id), color(c, "modules: mark color")]),
   );
-  const state = kit.keep({ open: options.open ?? null, was: options.open ?? null });
+  const state = kit.keep({
+    open: options.open ?? null,
+    was: options.open ?? null,
+    route: options.open == null && options.routes?.length ? 0 : undefined,
+  });
   // A control that names another file wins over the last click.
   if ((options.open ?? null) !== state.value.was)
-    state.store({ open: options.open ?? null, was: options.open ?? null });
+    state.store({ ...state.value, open: options.open ?? null, was: options.open ?? null, route: undefined });
+  const routes = (options.routes ?? []).map(([name, list]) => ({
+    name: String(name),
+    files: list.map(find),
+  }));
+  const route = routes[state.value.route];
   const chosen = state.value.open == null ? null : find(state.value.open);
+  const steps = new Map();
+  route?.files.forEach((file, i) => steps.set(file, [...(steps.get(file) ?? []), i + 1]));
+  const follows = (edge) =>
+    route?.files.some((file, i) => {
+      const next = route.files[i + 1];
+      return (
+        next &&
+        ((edge.from === file && edge.to === next) || (edge.to === file && edge.from === next))
+      );
+    });
 
   const reach = new Set();
   const spread = (file) => {
@@ -82,13 +101,19 @@ function modules(options, width) {
         chip.style.borderColor = paint;
       }
       if (file === chosen) chip.classList.add("chosen");
-      else if (chosen) {
+      if (route) {
+        if (!steps.has(file)) chip.classList.add("quiet");
+        else {
+          chip.classList.add("on");
+          chip.append(el("i", {}, steps.get(file).join(" · ")));
+        }
+      } else if (chosen && file !== chosen) {
         const near =
           file.uses.some((e) => e.to === chosen) || chosen.uses.some((e) => e.to === file);
         if (!near && !paint && !reach.has(file)) chip.classList.add("quiet");
       }
       chip.addEventListener("click", () =>
-        state.set({ ...state.value, open: file === chosen ? null : file.id }),
+        state.set({ ...state.value, route: undefined, open: file === chosen ? null : file.id }),
       );
       chips.set(file, chip);
       box.append(chip);
@@ -108,16 +133,15 @@ function modules(options, width) {
       const r = chips.get(file).getBoundingClientRect();
       return { l: r.left - frame.left, r: r.right - frame.left, t: r.top - frame.top, b: r.bottom - frame.top };
     };
-    const sorted = [...edges].sort((a, b) => {
-      const hot = (e) => (e.from === chosen || e.to === chosen ? 1 : 0);
-      return hot(a) - hot(b);
-    });
+    const lit = (e) => (route ? follows(e) : e.from === chosen || e.to === chosen);
+    const sorted = [...edges].sort((a, b) => Number(lit(a)) - Number(lit(b)));
     let lane = 0;
-    for (const { from, to } of sorted) {
+    for (const edge of sorted) {
+      const { from, to } = edge;
       if (from === to) continue;
-      const hot = from === chosen || to === chosen;
-      const far = !hot && chosen && !(reach.has(from) && (reach.has(to) || to === chosen));
-      const paint = to === chosen ? "var(--c2)" : from === chosen ? "var(--c1)" : "color-mix(in srgb, var(--ink) 45%, var(--paper))";
+      const hot = lit(edge);
+      const far = !hot && (route || chosen) && !(!route && reach.has(from) && (reach.has(to) || to === chosen));
+      const paint = route ? (hot ? "var(--c1)" : "var(--dim)") : to === chosen ? "var(--c2)" : from === chosen ? "var(--c1)" : "color-mix(in srgb, var(--ink) 45%, var(--paper))";
       const [a, b] = [box(from), box(to)];
       let d;
       let tip;
@@ -149,7 +173,7 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.25, opacity: far ? 0.25 : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.25, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.25 : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,
@@ -171,7 +195,7 @@ function modules(options, width) {
 
   const detail = el("div", { className: "module-detail" });
   detail.setAttribute("role", "status");
-  if (chosen) {
+  if (chosen && !route) {
     const jump = (file) => {
       const button = el("button", { type: "button" }, file.id);
       button.addEventListener("click", () => state.set({ ...state.value, open: file.id }));
@@ -198,5 +222,22 @@ function modules(options, width) {
     );
   }
   board.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-  return el("div", { className: "stack" }, board, ...(chosen ? [detail] : []));
+  const tabs = el("div", { className: "routes" });
+  tabs.append(
+    ...routes.map(({ name }, i) => {
+      const button = el("button", { type: "button" }, name);
+      button.setAttribute("aria-pressed", String(routes[i] === route));
+      button.addEventListener("click", () =>
+        state.set({ ...state.value, route: routes[i] === route ? undefined : i }),
+      );
+      return button;
+    }),
+  );
+  return el(
+    "div",
+    { className: "stack" },
+    ...(routes.length ? [tabs] : []),
+    board,
+    ...(chosen && !route ? [detail] : []),
+  );
 }
