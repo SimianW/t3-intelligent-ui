@@ -26,7 +26,7 @@ function bars(options, width) {
   const digits = rows.some(({ list }) => list.some(({ amount }) => Math.abs(amount - Math.round(amount)) > 0.004)) ? 1 : 0;
   const rounded = (n) => (n > 0 && n < 0.05 ? "<0.1" : n.toFixed(digits));
   const show = (n) =>
-    (percent ? rounded(n) : number(Number(n.toPrecision(4)))) + (unit ? `\u00a0${unit}` : "");
+    (percent ? rounded(n) : kit.amount(n)) + (unit ? `\u00a0${unit}` : "");
   const root = el("div", { className: "bars" });
   root.setAttribute("role", "group");
   if (options.aria) root.setAttribute("aria-label", options.aria);
@@ -78,7 +78,9 @@ function crowd(options, width) {
   if (!total || total > 2000) throw new RangeError("crowd: show 1 to 2000 cases");
   const W = Math.max(160, Math.floor(width) || 0);
   const pitch = Math.max(7, Math.min(20, Math.sqrt((W * Math.min(260, 60 + total)) / total)));
-  const cols = options.cols ?? Math.max(1, Math.floor(W / pitch));
+  // Rows of ten, twenty or fifty let the reader count, and read a percentage off a hundred.
+  const even = [50, 20, 10].find((n) => total % n === 0 && total >= 2 * n && W / n >= pitch * 0.7);
+  const cols = options.cols ?? even ?? Math.max(1, Math.floor(W / pitch));
   const step = Math.min(pitch, W / cols);
   const lines = Math.ceil(total / cols);
   const grey = "color-mix(in srgb, var(--ink) 22%, var(--paper))";

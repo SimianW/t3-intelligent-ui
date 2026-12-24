@@ -556,6 +556,19 @@ const cases = {
     assert.equal(await page.locator(".code mark").textContent(), "setTimeout(() => log(i), 9)\n");
     assert.equal(await page.locator(".note").textContent(), "one\ntwo");
   },
+  async "a hundred dots stand in countable rows"(open) {
+    const page = await open(`show({},(v,w)=>crowd({groups:[["ill",9,2],["well",91,1]]},Math.min(w,330)))`);
+    const cols = await page.locator("svg[role=img] path").evaluateAll((paths) => {
+      const xs = paths.flatMap((p) => [...p.getAttribute("d").matchAll(/M([\d.]+)/g)].map((m) => m[1]));
+      return new Set(xs).size;
+    });
+    assert(cols === 10 || cols === 20, `${cols} in a row`);
+  },
+  async "whole numbers stay exact and long ones get separators"(open) {
+    const page = await open(`show({},()=>[note("x"),stats([["n",268435456],["year",2026],["r",3.14159]]),bars({items:[["a",536870911]]})])`);
+    assert.deepEqual(await page.locator(".stats dd").allTextContents(), ["268,435,456", "2026", "3.142"]);
+    assert.equal(await page.locator(".bar-name b").textContent(), "536,870,911");
+  },
 };
 
 async function sheet(browser) {

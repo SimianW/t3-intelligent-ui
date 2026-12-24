@@ -1066,7 +1066,7 @@ const {
             Array.isArray(value?.[0])
               ? matrix(value)
               : typeof value === "number"
-                ? kit.number(Number(value.toPrecision(4)))
+                ? kit.amount(value)
                 : String(value).replace(/^[-−](?=0(\.0*)?$)/, ""),
           ),
         ),
@@ -1159,6 +1159,14 @@ const {
       typeof value === "number"
         ? String(Number(value.toPrecision(6))).replace("-", "−")
         : String(value);
+
+    // Whole numbers stay exact, others keep four digits. Long ones get separators.
+    const amount = (value) => {
+      const n = Number.isInteger(value) && Math.abs(value) < 1e15 ? value : Number(value.toPrecision(4));
+      return Math.abs(n) >= 1e4 && Math.abs(n) < 1e15
+        ? n.toLocaleString("en-US").replace("-", "−")
+        : number(n);
+    };
 
     function ticks(lo, hi, count) {
       const rough = (hi - lo) / Math.max(1, count);
@@ -1321,6 +1329,7 @@ const {
       svg,
       rich,
       words,
+      amount,
       flow,
       textWidth,
       fit,
