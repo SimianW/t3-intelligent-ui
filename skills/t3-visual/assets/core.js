@@ -70,7 +70,7 @@ const {
   const flow = (text) => words(text).flatMap((part, i) => (i ? [document.createElement("wbr"), part] : [part]));
 
   function rich(text) {
-    return emphasis(widenChineseMarks(String(text)));
+    return emphasis(widenChineseMarks(String(text).replace(/\n\s*\n/g, "\n")));
   }
 
   function emphasis(text) {
@@ -1084,24 +1084,34 @@ const {
       : String(source)
           .replace(/^\n|\n\s*$/g, "")
           .split("\n");
-    for (const line of highlighted)
+    // An entry is a line number, or [number, "part"] when only a part of the line runs, such as a callback.
+    const lit = new Map(highlighted.map((entry) => (Array.isArray(entry) ? entry : [entry, null])));
+    for (const [line, part] of lit) {
       if (!Number.isInteger(line) || line < 1 || line > lines.length)
         throw new RangeError(
           `code highlighted line ${line} must be from 1 to ${lines.length}`,
         );
+      if (part && !lines[line - 1].includes(part))
+        throw new RangeError(`code line ${line} has no "${part}"`);
+    }
     return el(
       "pre",
       { className: "code" },
       el(
         "code",
         {},
-        ...lines.map((line, index) =>
-          el(
-            highlighted.includes(index + 1) ? "mark" : "span",
-            {},
-            `${line}\n`,
-          ),
-        ),
+        ...lines.map((line, index) => {
+          const part = lit.get(index + 1);
+          if (!part) return el(lit.has(index + 1) ? "mark" : "span", {}, `${line}\n`);
+          const at = line.indexOf(part);
+          return el(
+            "mark",
+            { className: "part" },
+            line.slice(0, at),
+            el("b", {}, part),
+            `${line.slice(at + part.length)}\n`,
+          );
+        }),
       ),
     );
   }

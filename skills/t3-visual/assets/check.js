@@ -158,7 +158,15 @@ twice(() => {
     const sheet = document.createElement("div");
     sheet.id = "sheet";
     const outputs = () => [...app.querySelectorAll(".view")].map((v) => v.innerHTML).join("");
-    const fire = (input) => input.dispatchEvent(new Event("input", { bubbles: true }));
+    const figures = new Map();
+    const fire = (input) => {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      for (const cell of app.querySelectorAll(".view .stats > div")) {
+        const label = cell.firstChild.textContent;
+        if (!figures.has(label)) figures.set(label, new Set());
+        figures.get(label).add(cell.lastChild.textContent);
+      }
+    };
     const name = (input) => {
       const box = input.closest(".control");
       return (box.querySelector("label:not(.choice label), span")?.textContent ?? "").trim() || "step";
@@ -272,6 +280,10 @@ twice(() => {
           snap(`${name(slider)} ${slider.value}`);
       }
     }
+    if (sliders.length + groups.length)
+      for (const [label, values] of figures)
+        if (values.size === 1)
+          problems.push(`"${label}" is always ${[...values][0]}: no control moves it, so say it in the reply and give the drawing its room`);
     app.remove();
     if (problems.length) {
       const list = document.createElement("p");

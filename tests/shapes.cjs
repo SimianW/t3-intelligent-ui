@@ -550,6 +550,12 @@ const cases = {
     assert(spill.clipped);
     assert(spill.ticks >= 5, `${spill.ticks} numbers`);
   },
+  async "a part of a code line can be lit"(open) {
+    const page = await open(`show({},()=>[code("a()\\nsetTimeout(() => log(i), 9)",[[2,"log(i)"]]),note("one\\n\\ntwo")])`);
+    assert.equal(await page.locator(".code mark b").textContent(), "log(i)");
+    assert.equal(await page.locator(".code mark").textContent(), "setTimeout(() => log(i), 9)\n");
+    assert.equal(await page.locator(".note").textContent(), "one\ntwo");
+  },
 };
 
 async function sheet(browser) {
@@ -578,6 +584,14 @@ async function sheet(browser) {
   await crowded.goto(good.replace("view.html", "check.html"));
   await crowded.locator("#sheet").waitFor();
   assert(lines.some((line) => line.includes("fits one screen with no large gap")), lines.join());
+  lines.length = 0;
+  const fixed = build(
+    `show({n:range("n",0,3)},({n})=>[note("n is "+n),stats([["stuck","1 of 5"],["twice",n*2]])])`,
+  );
+  await crowded.goto(fixed.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => line.includes('"stuck" is always 1 of 5')), lines.join());
+  assert(!lines.some((line) => line.includes('"twice" is always')), lines.join());
   await crowded.close();
   console.log("the check sheet measures height and empty space");
 }
