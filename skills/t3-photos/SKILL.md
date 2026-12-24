@@ -14,7 +14,7 @@ JSON
 - `name`, `note` and `facts` are what the reader sees, in their language. The note says in one short line what to look for in the photo or what sets this one apart. Give every item the same facts, at most three, or none.
 - `find` is the exact title of the Wikipedia article, whose lead photo is used. Prefix a language when only that edition has it, as in `"zh:红烧肉"`. Pick the precise title, `Jaguar Cars` rather than `Jaguar`.
 - `file` picks one Wikimedia file by name instead. Use it when the note is about an angle, part, stage or variety that a lead photo rarely shows, such as a crow's tail in flight. `node <skill-dir>/scripts/photos.mjs --list "American crow"` prints every photo in that article with its description.
-- `image` with `page` takes a photo from the web, for products, news and anything Wikipedia lacks. Search first, open the page, and use an https image address found there. `page` is where the reader can check it.
+- `image` with `page` takes a photo from the web, for products, news and anything Wikipedia lacks. Search first, then run `--list` with the address of the page that names the thing, several pages at once in parallel. It prints the images there with their captions. `page` is where the reader can check it. Prefer the maker's own page, and skip a page that fails rather than fight it.
 
 The script prints what each photo shows and lists every MISSING item with the reason. Fix the title or search the web, then run it once more. Leave an item without a photo in the text rather than show a stand-in.
 

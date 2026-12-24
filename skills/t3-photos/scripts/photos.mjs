@@ -112,7 +112,30 @@ async function details(host, items) {
   }
 }
 
+async function listPage(address) {
+  const response = await fetch(address, {
+    headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(`${response.status} from ${new URL(address).host}`);
+  const html = await response.text();
+  const found = new Map();
+  for (const [tag, kind] of html.matchAll(/<(img|meta)\b[^>]*>/gi)) {
+    const read = (name) => plain(new RegExp(`\\s${name}\\s*=\\s*["']([^"']+)`, "i").exec(tag)?.[1]);
+    const lead = kind.toLowerCase() === "meta";
+    if (lead && !/["'](og|twitter):image["']/i.test(tag)) continue;
+    const widest = read("srcset").split(/,\s+/).at(-1).split(" ")[0];
+    const source = lead ? read("content") : read("data-src") || read("data-original") || widest || read("src");
+    if (!source || /^data:|\.svg\b/i.test(source)) continue;
+    const url = new URL(source, response.url).href.replace(/^http:/, "https:");
+    if (!found.has(url)) found.set(url, lead ? "lead image" : read("alt"));
+  }
+  if (!found.size) throw new Error("No images in the page source. It may load them with a script.");
+  for (const [url, words] of [...found].slice(0, 40)) console.log(`${url} | ${words.slice(0, 100)}`);
+}
+
 async function list(find) {
+  if (/^https?:/.test(find)) return listPage(find);
   const { host, title } = locate(find);
   const found = await ask(host, {
     titles: title,

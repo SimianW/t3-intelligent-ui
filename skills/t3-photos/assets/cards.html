@@ -69,11 +69,20 @@ const make = (tag, props, ...kids) => {
   node.append(...kids);
   return node;
 };
+function backdrop(photo) {
+  const pen = Object.assign(document.createElement("canvas"), { width: 20, height: 20 }).getContext("2d");
+  pen.drawImage(photo, 0, 0, 20, 20);
+  const corners = [[0, 0], [19, 0], [0, 19], [19, 19]].map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data]);
+  const plain = corners.every((c) => c[3] === 255 && c.every((n, i) => Math.abs(n - corners[0][i]) < 10));
+  return plain ? `rgb(${corners[0].slice(0, 3)})` : "";
+}
 CARDS.forEach(({ name, note, facts, page, credit, data }) => {
   const photo = make("img", { src: data, alt: name });
   photo.addEventListener("load", () => {
     const shape = photo.naturalWidth / photo.naturalHeight;
-    photo.classList.toggle("whole", shape > 2.1 || shape < 0.75);
+    const plain = backdrop(photo);
+    photo.classList.toggle("whole", Boolean(plain) || shape > 2.1 || shape < 0.75);
+    photo.style.background = plain;
   });
   const zoom = make("button", { type: "button" }, photo);
   zoom.setAttribute("aria-expanded", "false");

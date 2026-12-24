@@ -72,7 +72,14 @@ function photos(input) {
   assert.equal(listed.status, 0, listed.stderr);
   const [file] = listed.stdout.split("\n").find((line) => /in flight/i.test(line)).split(" | ");
   assert.equal(photos({ items: [{ name: "Crow", file }] }).status, 0);
-  console.log("a listed file can be shown");
+  const web = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "../skills/t3-photos/scripts/photos.mjs"), "--list", "https://en.wikipedia.org/wiki/Shiba_Inu"],
+    { encoding: "utf8" },
+  );
+  const [address] = web.stdout.split("\n").find((line) => line.includes("lead image")).split(" | ");
+  assert.equal(photos({ items: [{ name: "Shiba", image: address, page: "https://en.wikipedia.org/wiki/Shiba_Inu" }] }).status, 0);
+  console.log("a listed file and a listed web image can be shown");
 
   for (const [input, message] of [
     ["{}", "Give"],
