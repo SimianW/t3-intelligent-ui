@@ -443,6 +443,21 @@ const cases = {
     page = await open(`show({},(v,w)=>plot({x:[-1,1],lines:[{fn:x=>1/(x*x)}]},w))`);
     assert((await top(page)) < 5000);
   },
+  async "compared drawings line up under captions of different length"(open) {
+    const page = await open(
+      `const side=t=>w=>[note(t),tree({heap:[3,2,1]},w)];show({},(v,w)=>panels(w,["A",side("short")],["B",side("a much longer caption that has to wrap onto a second line in its card")]))`,
+    );
+    if (page.viewportSize().width < 480) return;
+    const [a, b] = await page.locator(".panel svg").evaluateAll((all) => all.map((n) => n.getBoundingClientRect().top));
+    assert.equal(a, b);
+  },
+  async "a route returns to its hub for the next file"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["a",[["hub.js"]]],["b",[["one.js"],["two.js"]]]],edges:[["hub.js","one.js"],["hub.js","two.js"]],routes:[["All",["hub.js","one.js","two.js"]]]},w))`,
+    );
+    if (page.viewportSize().width < 480) return;
+    assert.equal(await page.locator(".modules > svg path[fill=none]").count(), 2);
+  },
 };
 
 async function sheet(browser) {

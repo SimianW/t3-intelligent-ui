@@ -572,6 +572,14 @@ const {
     const widths = split(weights);
     board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
     board.append(...draw(widths, scope.slots[now - 1]?.talls));
+    // Compared cards share their rows, so a longer caption on one side does not push its drawing lower.
+    const cards = [...board.children];
+    const lines = cards[0].childElementCount;
+    if (alike(cards) && cards.every((card) => card.childElementCount === lines)) {
+      board.style.rowGap = "0";
+      for (const card of cards)
+        Object.assign(card.style, { display: "grid", gridRow: `span ${lines}`, gridTemplateRows: "subgrid", rowGap: "12px" });
+    }
     // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
     scope.mounted.push(() => {
       if (alike([...board.children])) return;

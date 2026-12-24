@@ -50,14 +50,19 @@ function modules(options, width) {
   const chosen = state.value.open == null ? null : find(state.value.open);
   const steps = new Map();
   route?.files.forEach((file, i) => steps.set(file, [...(steps.get(file) ?? []), i + 1]));
-  const follows = (edge) =>
-    route?.files.some((file, i) => {
-      const next = route.files[i + 1];
-      return (
-        next &&
-        ((edge.from === file && edge.to === next) || (edge.to === file && edge.from === next))
-      );
-    });
+  // Each stop is reached from the latest earlier stop it is linked to, which may be a hub further back.
+  const hops = new Set();
+  const returns = new Set();
+  route?.files.forEach((file, i) => {
+    for (let k = i - 1; k >= 0; k--) {
+      const near = route.files[k];
+      const found = edges.filter((e) => (e.from === near && e.to === file) || (e.to === near && e.from === file));
+      if (!found.length) continue;
+      found.forEach((edge) => (hops.add(edge), k < i - 1 && returns.add(edge)));
+      break;
+    }
+  });
+  const follows = (edge) => hops.has(edge);
 
   const reach = new Set();
   const spread = (file) => {
@@ -294,12 +299,12 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? (route ? 0.16 : 0.4) : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": returns.has(edge) ? 1.75 : hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.4 : route && returns.has(edge) ? 0.6 : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,
           transform: `translate(${tip[0]} ${tip[1]}) rotate(${turn})`,
-          opacity: far ? (route ? 0.16 : 0.4) : null,
+          opacity: far ? 0.4 : route && returns.has(edge) ? 0.6 : null,
         }),
       );
     }
