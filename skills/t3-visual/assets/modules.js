@@ -30,7 +30,7 @@ function modules(options, width) {
   const state = kit.keep({
     open: options.open ?? null,
     was: options.open ?? null,
-    route: options.open == null && options.routes?.length ? 0 : undefined,
+    route: options.routes?.length ? 0 : undefined,
   });
   // A control that names another file wins over the last click.
   if ((options.open ?? null) !== state.value.was)
@@ -141,7 +141,7 @@ function modules(options, width) {
       if (from === to) continue;
       const hot = lit(edge);
       const far = !hot && (route || chosen) && !(!route && reach.has(from) && (reach.has(to) || to === chosen));
-      const paint = route ? (hot ? "var(--c1)" : "var(--dim)") : to === chosen ? "var(--c2)" : from === chosen ? "var(--c1)" : "color-mix(in srgb, var(--ink) 45%, var(--paper))";
+      const paint = route ? (hot ? "var(--c1)" : "var(--dim)") : to === chosen ? "var(--c2)" : from === chosen ? "var(--c1)" : "color-mix(in srgb, var(--ink) 60%, var(--paper))";
       const [a, b] = [box(from), box(to)];
       let d;
       let tip;
@@ -173,7 +173,7 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.25, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.25 : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.25 : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,

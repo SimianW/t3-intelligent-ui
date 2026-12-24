@@ -13,7 +13,7 @@ function tree(options, width) {
         label: values[i] ?? "",
         hole: values[i] == null,
         color: marks[i],
-        tag: options.index === false ? "" : i,
+        note: options.index === false ? "" : `[${i}]`,
         kids: l || r ? [l, r] : [],
       };
     };
@@ -149,10 +149,6 @@ function tree(options, width) {
     if (node.note)
       group.append(
         svg("text", { y: 35, "text-anchor": "middle", "font-size": 12, fill: "var(--dim)" }, node.note),
-      );
-    if (item.tag !== undefined && item.tag !== "")
-      group.append(
-        svg("text", { x: w / 2 + 3, y: 9, "font-size": 11, fill: "var(--dim)" }, String(item.tag)),
       );
     chart.append(group);
     const nth = seen.get(node.label) ?? 0;

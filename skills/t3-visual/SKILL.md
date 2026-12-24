@@ -6,8 +6,8 @@ description: In T3 Code, show how something behaves instead of only telling. Use
 First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One kind of figure usually beats two. Then hold it to these:
 
 - **Their own case.** Do not only replay the given input. Let the reader switch to an input that behaves, and to one that takes the other branch.
-- **One set of numbers.** Every number and claim in the reply can be seen or set in the figure. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
-- **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values. Show code whole, with the current line lit.
+- **One set of numbers.** Every number and claim in the reply can be seen or set in the figure, general claims such as "any other start fails too" included. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
+- **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values. Show code whole, with the current line lit. When a value swings or drifts as the steps go by, plot it against the step.
 - **Named parts.** Every color, row and column says what it is. A color means one thing. Axes fit what moves and hold still.
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
