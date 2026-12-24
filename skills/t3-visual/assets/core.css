@@ -150,6 +150,53 @@ body {
   background: var(--c1);
 }
 
+.spotted {
+  padding-bottom: 11px;
+}
+
+.controls:has(.spotted) {
+  align-items: flex-start;
+}
+
+.controls:has(.spotted) > .control {
+  min-height: 34px;
+}
+
+.spot {
+  position: absolute;
+  z-index: 3;
+  top: 21px;
+  left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--stop));
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--dim);
+  font: 11px/14px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  cursor: pointer;
+}
+
+.spot::before {
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 0.5px - var(--shift, 0px));
+  width: 1px;
+  height: 5px;
+  background: var(--dim);
+  content: "";
+}
+
+.spot:hover,
+.spot.on {
+  color: var(--ink);
+}
+
+.spot.on {
+  font-weight: 600;
+}
+
 .rail i {
   position: absolute;
   left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--stop));

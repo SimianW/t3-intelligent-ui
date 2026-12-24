@@ -1,6 +1,6 @@
 ---
 name: t3-visual
-description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
+description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, also why code loops, hangs or gives a wrong result, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
 ---
 
 First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, never behind a switch, and open on the step where the two visibly differ, never before it. The reply cites that same step. One figure usually does. Never show more than two. Then hold it to these:
@@ -28,7 +28,7 @@ show({ i: choice("Order", ["Yours", "The book's"], 0, { s: [3, 5] }), s: steps((
 ```
 
 **Controls** go in `show`'s first argument, `{}` for none. The view gets their values.
-- `range(label, min, max, step, start)` number. `choice(label, [names], start, {n:[3,5]})` index. The last part moves control `n`, of any kind, when an option is picked, so each option lands on its own key step.
+- `range(label, min, max, step, start, [marks])` number. Marks are values one press away under the slider: put there every value the reply mentions and the point where the outcome flips. `choice(label, [names], start, {n:[3,5]})` index. The last part moves control `n`, of any kind, when an option is picked, so each option lands on its own key step.
 - `steps([frames], startIndex, label)` current frame, with play and back. The label says what one step is, such as "files changed", unless the first glance shows it. It shows the frame index from 0, so frame 0 is the start and the reply can cite the same numbers. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
 - `point(label, x, y, step)` `[x, y]`, dragged inside `plane({drag:[p]})`.
 - `text(label, "9,7,8", s=>value)` typed input. Throw an Error saying what to type, and the last good value stays. Use it for a list or word the reader will want to replace, beside presets.

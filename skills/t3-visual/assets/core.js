@@ -97,7 +97,7 @@ const {
     return Math.max(0, (mantissa.split(".")[1] ?? "").length - exponent);
   }
 
-  function range(label, min, max, step = 1, initial = min) {
+  function range(label, min, max, step = 1, initial = min, marks = []) {
     if (
       ![min, max, step, initial].every(Number.isFinite) ||
       min >= max ||
@@ -108,6 +108,8 @@ const {
       throw new RangeError(
         `range("${label}") needs finite numbers with min < max, step > 0 and initial between min and max`,
       );
+    if (!Array.isArray(marks) || !marks.every((at) => at >= min && at <= max && Math.abs((at - min) / step - Math.round((at - min) / step)) < 1e-6))
+      throw new RangeError(`range("${label}") marks must be values the slider can stop at`);
     const id = `control-${++nextId}`;
     const digits = Math.max(decimals(min), decimals(step));
     const input = el("input", { type: "range", id });
@@ -125,8 +127,22 @@ const {
     };
     const less = nudge("Less", "M4 7.25h8v1.5H4z", -1);
     const more = nudge("More", "M7.25 4h1.5v3.25H12v1.5H8.75V12h-1.5V8.75H4v-1.5h3.25z", 1);
+    // Values the reply speaks of stand under the line, one press away.
+    const spots = marks.map((value) => {
+      const name = String(Number(value.toFixed(digits))).replace("-", "−");
+      const spot = el("button", { type: "button", className: "spot" }, name);
+      spot.setAttribute("aria-label", `${label}: ${name}`);
+      spot.style.setProperty("--stop", (value - min) / (max - min));
+      spot.addEventListener("click", () => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      return spot;
+    });
+    track.node.append(...spots);
     const sync = () => {
       const value = input.valueAsNumber;
+      spots.forEach((spot, i) => spot.classList.toggle("on", Math.abs(marks[i] - value) < step / 2));
       output.value = value.toFixed(digits);
       less.disabled = value <= min;
       more.disabled = value + step > max + step / 1e6;
@@ -137,7 +153,7 @@ const {
     return control(
       el(
         "div",
-        { className: "control range", style: roomFor(label, 220) },
+        { className: marks.length ? "control range spotted" : "control range", style: roomFor(label, 220) },
         el("label", { htmlFor: id }, ...flow(String(label))),
         track.node,
         el("div", { className: "nudge" }, less, output, more),
@@ -976,6 +992,27 @@ const {
       output.addEventListener("pointercancel", end);
     });
 
+    // Marks close to each other move their names apart. The ticks stay where the values are.
+    function spreadSpots() {
+      for (const line of section.querySelectorAll(".spotted .rail")) {
+        const spots = [...line.querySelectorAll(".spot")].map((node) => {
+          const at = 8 + (line.clientWidth - 16) * Number(node.style.getPropertyValue("--stop"));
+          return { node, at, x: at, half: kit.textWidth(node.textContent, "600 11px system-ui") / 2 + 4 };
+        });
+        spots.sort((a, b) => a.at - b.at);
+        for (let pass = 0; pass < 12; pass++)
+          for (let i = 1; i < spots.length; i++) {
+            const [a, b] = [spots[i - 1], spots[i]];
+            const lap = a.x + a.half - (b.x - b.half);
+            if (lap > 0) {
+              a.x -= lap / 2;
+              b.x += lap / 2;
+            }
+          }
+        for (const { node, at, x } of spots) node.style.setProperty("--shift", `${(x - at).toFixed(1)}px`);
+      }
+    }
+
     // Two sliders in a row are usually compared, so they share a line if that costs no height.
     function pairSliders() {
       const panel = section.querySelector(":scope > .controls");
@@ -1012,6 +1049,7 @@ const {
       if (output.clientWidth === width) return;
       width = output.clientWidth;
       pairSliders();
+      spreadSpots();
       codeStaysWide = false;
       draw();
     }

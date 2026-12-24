@@ -593,6 +593,17 @@ const cases = {
     for (const box of boxes)
       if (box !== old) assert(!(box.l < old.r - 1 && box.r > old.l + 1 && box.t < old.b - 3 && box.b > old.t + 3), `old A meets ${box.words}`);
   },
+  async "marks under a slider set it with one press"(open) {
+    const page = await open(`show({r:range("Yearly %",0,12,0.1,7,[5,6.3,7])},({r})=>note("at "+r))`);
+    assert.deepEqual(await page.locator(".spot").allTextContents(), ["5", "6.3", "7"]);
+    assert.equal(await page.locator(".spot.on").textContent(), "7");
+    await page.getByRole("button", { name: "Yearly %: 6.3" }).click();
+    assert.equal(await page.locator(".note").textContent(), "at 6.3");
+    assert.equal(await page.locator(".spot.on").textContent(), "6.3");
+    const box = await page.locator(".range").boundingBox();
+    const spot = await page.locator(".spot").first().boundingBox();
+    assert(spot.y + spot.height <= box.y + box.height + 1, "the marks stay inside the control");
+  },
 };
 
 async function sheet(browser) {
