@@ -40,6 +40,8 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     });
   }
 
+  const counted = [lo, hi, ...rows.flatMap(([, list]) => list.flatMap(([start, end]) => [start, end]))].every(Number.isInteger);
+
   function scale() {
     const place = (time, last) => {
       const text = last ? withUnit(number(time)) : number(time);
@@ -53,7 +55,7 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       const exponent = Math.floor(k / 3);
       const step = [1, 2, 5][k - 3 * exponent] * 10 ** exponent;
       if (!Number.isFinite(step)) return [place(lo), place(hi, true)];
-      if ((step / (hi - lo)) * W < 44) continue;
+      if ((step / (hi - lo)) * W < 44 || (step < 1 && counted)) continue;
       const first = Math.ceil(lo / step - 1e-9);
       const last = Math.floor(hi / step + 1e-9);
       if (last <= first) return [place(lo), place(hi, true)];

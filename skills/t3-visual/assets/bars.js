@@ -46,7 +46,12 @@ function bars(options, width) {
       el(
         "div",
         {},
-        el("div", { className: "bar-name" }, el("span", {}, label), el("b", {}, show(total))),
+        el(
+          "div",
+          { className: "bar-name" },
+          el("span", {}, label),
+          ...(share && Math.abs(total - 100) < 0.01 ? [] : [el("b", {}, show(total))]),
+        ),
         track,
         ...(rest.length ? [el("div", { className: "bar-rest" }, rest.join(", "))] : []),
       ),

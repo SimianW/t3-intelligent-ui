@@ -20,6 +20,20 @@ function cells(options, width) {
   );
   const least = Math.max(30, Math.min(72, widest + 8));
   const fits = Math.max(1, Math.floor((W - side - 2) / least));
+  // A record with more fields than fit across reads better as one field per line.
+  if (count > fits && widest > 40 && rows.length <= 3 && colLabels && !options.path && !options.pick && !options.at)
+    return cells(
+      {
+        ...options,
+        values: undefined,
+        rows: Array.from({ length: count }, (_, c) => rows.map((row) => row[c])),
+        rowLabels: colLabels,
+        colLabels: rowLabels,
+        marks: (options.marks ?? []).map((mark) => (flat ? [mark[0], 0, mark[1]] : [mark[1], mark[0], mark[2]])),
+        range: undefined,
+      },
+      width,
+    );
   if (count > fits && rows.length <= 3 && !options.path && !options.pick && !options.range)
     return folded(options, rows, count, fits, W, side);
   const size = Math.max(

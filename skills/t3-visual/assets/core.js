@@ -572,8 +572,8 @@ const {
     scope.mounted.push(() => {
       if (alike([...board.children])) return;
       for (const panel of board.children) {
-        const drawings = panel.querySelectorAll(":scope > svg");
-        if (drawings.length === 1 && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
+        const drawings = panel.querySelectorAll(":scope > :not(h3)");
+        if (drawings.length === 1 && drawings[0].matches("svg") && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
           drawings[0].classList.add("alone");
       }
     });

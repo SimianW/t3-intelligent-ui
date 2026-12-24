@@ -410,6 +410,12 @@ function network(options, width) {
       ),
     );
   if (w <= W + 0.5) return chart;
+  // Labels at the rim can push a drawing past its room. Shrink it a little before asking for a scroll.
+  if (w * 0.74 <= W) {
+    chart.setAttribute("width", W);
+    chart.setAttribute("height", (h * W) / w);
+    return chart;
+  }
   const box = kit.el("div", { className: "scroll" }, chart);
   box.tabIndex = 0;
   return box;

@@ -80,7 +80,7 @@ body {
 }
 
 .steps {
-  flex: 1 1 300px;
+  flex: 1 1 360px;
   flex-wrap: nowrap;
   gap: 4px 12px;
 }
@@ -509,12 +509,20 @@ button:focus-visible,
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 28px;
-  align-items: center;
+  align-items: end;
 }
 
 .headline .stats {
   display: flex;
-  gap: 24px;
+  gap: 22px;
+}
+
+.headline .stats div {
+  max-width: 132px;
+}
+
+.headline .stats dt {
+  line-height: 1.3;
 }
 
 .panels {
@@ -565,6 +573,14 @@ button:focus-visible,
 }
 
 @media (max-width: 480px) {
+  .steps {
+    flex-wrap: wrap;
+  }
+
+  .steps > span:first-child:not(.rail) {
+    flex-basis: 100%;
+  }
+
   .stats {
     grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
   }
@@ -584,6 +600,12 @@ button:focus-visible,
   border-radius: 7px;
   font-size: 17px;
   text-align: right;
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 .stats dt {
@@ -862,6 +884,7 @@ details[open] > summary {
 }
 
 .path {
+  text-wrap: balance;
   margin: 0 0 0 8px;
   font: 12px/1.8 var(--font-mono, ui-monospace, monospace);
 }
