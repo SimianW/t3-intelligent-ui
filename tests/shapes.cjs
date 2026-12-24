@@ -34,7 +34,7 @@ const cases = {
   async "steps can open in the middle"(open) {
     const page = await open(`show({f:steps(["a","b","c"],1)},({f})=>note(f))`);
     assert.equal(await page.locator(".note").innerText(), "b");
-    assert.equal(await page.locator("output").innerText(), "2 / 3");
+    assert.equal(await page.locator("output").innerText(), "1 / 2");
   },
   async "a pair stays side by side"(open) {
     const page = await open(`show({},(v,w)=>pair(w,()=>note("L"),()=>note("R")))`);
@@ -67,13 +67,13 @@ const cases = {
       await page.locator(".note").innerText(),
       await page.locator("output").innerText(),
     ];
-    assert.deepEqual(await seen(), ["a3", "3 / 4"]);
+    assert.deepEqual(await seen(), ["a3", "2 / 3"]);
     await page.getByText("B", { exact: true }).click();
-    assert.deepEqual(await seen(), ["b1", "1 / 2"]);
+    assert.deepEqual(await seen(), ["b1", "0 / 1"]);
     await page.getByRole("slider").press("End");
-    assert.deepEqual(await seen(), ["b2", "2 / 2"]);
+    assert.deepEqual(await seen(), ["b2", "1 / 1"]);
     await page.getByText("A", { exact: true }).click();
-    assert.deepEqual(await seen(), ["a3", "3 / 4"]);
+    assert.deepEqual(await seen(), ["a3", "2 / 3"]);
   },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(

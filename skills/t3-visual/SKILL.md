@@ -21,7 +21,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 
 **Controls** go in `show`'s first argument, `{}` for none. The view gets their values.
 - `range(label, min, max, step, start)` number. `choice(label, [names], start, {n:[3,5]})` index. The last part moves control `n` when an option is picked, so each option lands on its own key step.
-- `steps([frames], startIndex)` current frame, with play and back. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
+- `steps([frames], startIndex)` current frame, with play and back. It shows the frame index from 0, so frame 0 is the start and the reply can cite the same numbers. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
 - `point(label, x, y, step)` `[x, y]`, dragged inside `plane({drag:[p]})`.
 - `ask(question, [options], rightIndex, why)` lets the reader commit before seeing. Gives the picked index or -1.
 - `again(label, ({i})=>i===2)` press count, for `random(count)` which returns a repeatable generator. The optional test hides it where chance plays no part.

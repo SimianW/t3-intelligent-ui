@@ -35,7 +35,7 @@ function cells(options, width) {
     under.set(col, [...(under.get(col) ?? []), name]);
   }
   const deep = pins.length
-    ? 14 + 15 * Math.max(...[...under.values()].map((names) => names.length))
+    ? 14 + 15 * Object.keys(options.at).length // room for every name on one cell
     : 0;
   const h = top + tall * rows.length + 2 + deep;
   const root = svg("svg", {

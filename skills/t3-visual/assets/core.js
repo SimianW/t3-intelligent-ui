@@ -230,7 +230,8 @@ const {
     });
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
-      output.value = `${index + 1} / ${list.length}`;
+      // Counts from zero, so the number shown is the frame index.
+      output.value = `${index} / ${last}`;
       input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
       back.disabled = index === 0;
       next.disabled = index === last;
