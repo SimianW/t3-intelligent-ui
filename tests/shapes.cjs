@@ -31,6 +31,18 @@ const cases = {
     assert.equal(await text(), "one");
     await page.getByText("three").waitFor({ timeout: 4000 });
   },
+  async "steps can open in the middle"(open) {
+    const page = await open(`show({f:steps(["a","b","c"],1)},({f})=>note(f))`);
+    assert.equal(await page.locator(".note").innerText(), "b");
+    assert.equal(await page.locator("output").innerText(), "2 / 3");
+  },
+  async "a pair stays side by side"(open) {
+    const page = await open(`show({},(v,w)=>pair(w,()=>note("L"),()=>note("R")))`);
+    const [a, b] = await Promise.all(
+      ["L", "R"].map((t) => page.getByText(t, { exact: true }).boundingBox()),
+    );
+    assert(a.y === b.y && a.x < b.x);
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,

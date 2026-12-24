@@ -294,6 +294,10 @@ button:focus-visible,
   font: 0.92em var(--font-mono, ui-monospace, monospace);
 }
 
+.note + .note {
+  margin-top: -10px;
+}
+
 .note {
   margin: 0;
   white-space: pre-line;
@@ -301,8 +305,8 @@ button:focus-visible,
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
-  gap: 12px 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+  gap: 8px 16px;
   margin: 0;
 }
 
@@ -517,6 +521,10 @@ details[open] > summary {
 .module .chosen {
   outline: 2.5px solid var(--ink);
   outline-offset: 0;
+}
+
+.uses {
+  color: var(--c1);
 }
 
 .module .quiet > * {

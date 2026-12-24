@@ -67,6 +67,14 @@ function modules(options, width) {
         el("span", {}, file.id),
       );
       if (file.about) chip.append(el("small", {}, file.about));
+      if (columns === 1 && file.uses.length)
+        chip.append(
+          el(
+            "small",
+            { className: "uses" },
+            "→ " + [...new Set(file.uses.map((e) => e.to.id.split("/").pop()))].join(", "),
+          ),
+        );
       chip.setAttribute("aria-pressed", String(file === chosen));
       const paint = marks.get(file);
       if (paint) {

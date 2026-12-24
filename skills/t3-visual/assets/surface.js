@@ -134,7 +134,7 @@ function surface(options, width) {
           ]);
         }
       const lift = 0.035;
-      for (const { points, paint } of paths)
+      for (const [n, { points, paint }] of paths.entries())
         for (let k = 1; k < points.length; k++) {
           const [a, b] = [points[k - 1], points[k]].map(([u, v]) => spot(u, v, f(u, v)));
           parts.push([
@@ -142,7 +142,7 @@ function surface(options, width) {
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,
-              "stroke-width": 3.5,
+              "stroke-width": 3 + 3 * (paths.length - 1 - n),
               "stroke-linecap": "round",
             }),
           ]);
@@ -314,14 +314,14 @@ function surface(options, width) {
       svg("text", { x: pad.l, y: 13, "text-anchor": "middle", "font-size": 12, fill: "var(--dim)" }, options.yLabel ?? "y"),
     );
     const names = [];
-    for (const { points, paint } of paths) {
+    for (const [n, { points, paint }] of paths.entries()) {
       if (!points.length) continue;
       root.append(
         svg("path", {
           d: points.map(([a, b], k) => `${k ? "L" : "M"}${px(a)} ${py(b)}`).join(""),
           fill: "none",
           stroke: paint,
-          "stroke-width": 2.5,
+          "stroke-width": 2.5 + 3 * (paths.length - 1 - n),
           "stroke-linejoin": "round",
         }),
       );

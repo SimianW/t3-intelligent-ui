@@ -8,6 +8,7 @@ const {
   again,
   random,
   split,
+  pair,
   note,
   stats,
   code,
@@ -128,14 +129,17 @@ const {
 
   // Walks through recorded frames. The view receives the current frame, or its
   // index when only a count is given.
-  function steps(frames, label = "") {
+  function steps(frames, start = 0, label = "") {
+    if (typeof start === "string") [start, label] = [0, start];
     const list = Array.isArray(frames)
       ? frames
       : Array.from({ length: frames }, (_, index) => index);
     if (!list.length) throw new TypeError("steps(frames) needs a frame");
     const last = list.length - 1;
     const input = el("input", { type: "range" });
-    Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: 0 });
+    if (!Number.isInteger(start) || !(start in list))
+      throw new RangeError(`steps: start must be an index from 0 to ${last}`);
+    Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: start });
     input.setAttribute("aria-label", label || "Step");
     const output = el("output", {});
     let timer = 0;
@@ -285,9 +289,8 @@ const {
   }
 
   // Two views side by side when they fit, stacked when they do not.
-  function split(width, left, right, share = 0.5) {
-    const gap = 24;
-    const side = width >= 560;
+  function split(width, left, right, share = 0.5, side = width >= 560) {
+    const gap = side && width < 560 ? 12 : 24;
     const room = width - gap;
     const a = side ? Math.floor(room * share) : width;
     const b = side ? room - a : width;
@@ -297,8 +300,16 @@ const {
       el("div", {}, ...[left(a)].flat(Infinity)),
       el("div", {}, ...[right(b)].flat(Infinity)),
     );
-    if (side) node.style.gridTemplateColumns = `${a}px ${b}px`;
+    if (side) {
+      node.style.gridTemplateColumns = `${a}px ${b}px`;
+      node.style.columnGap = `${gap}px`;
+    }
     return node;
+  }
+
+  // Two small views to compare, side by side even on a phone.
+  function pair(width, left, right) {
+    return split(width, left, right, 0.5, true);
   }
 
   function show(inputs, view) {
@@ -675,6 +686,7 @@ const {
     again,
     random,
     split,
+    pair,
     note,
     stats,
     code,

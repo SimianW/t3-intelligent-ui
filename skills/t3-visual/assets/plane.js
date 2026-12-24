@@ -24,6 +24,7 @@ function plane(options, width) {
   root.style.display = "block";
   root.style.margin = "0 auto";
   const names = [];
+  const numbers = [];
   const inked = [];
   const keys = [];
   const label = (point, text, paint, away) => {
@@ -63,7 +64,7 @@ function plane(options, width) {
       const home = Math.max(other[0], Math.min(other[1], 0));
       const [tx, ty] = at(flip ? [home, value] : [value, home]);
       if (flip ? ty < 10 || ty > h - 6 : tx < 10 || tx > w - 10) continue;
-      root.append(
+      numbers.push(
         svg(
           "text",
           {
@@ -186,6 +187,7 @@ function plane(options, width) {
     );
     label([px, py], text, paint);
   }
+  root.append(...numbers);
   root.append(...kit.labels(names, [0, 0, w, h], inked));
 
   for (const value of options.drag ?? []) {
