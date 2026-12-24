@@ -24,6 +24,14 @@ function surface(options, width) {
     t < 0.5
       ? `color-mix(in oklab, var(--c6) ${Math.round((1 - 2 * t) * 80 + 4)}%, var(--paper))`
       : `color-mix(in oklab, var(--c4) ${Math.round((2 * t - 1) * 80 + 4)}%, var(--paper))`;
+  // Across zero, the paper color marks zero and both sides share one scale.
+  const reach = Math.max(-z[0], z[1]);
+  const tint = (value) =>
+    mix(
+      z[0] < 0 && z[1] > 0
+        ? Math.max(0, Math.min(1, 0.5 + value / (2 * reach)))
+        : level(value),
+    );
   const level = (value) => Math.max(0, Math.min(1, (value - z[0]) / (z[1] - z[0])));
   for (const { color: c } of options.paths ?? [])
     if (c === 4 || c === 6)
@@ -133,7 +141,7 @@ function surface(options, width) {
           if (!values.every(Number.isFinite)) continue;
           if (options.z && values.every((v) => v < z[0] || v > z[1])) continue;
           const ps = corners.map(([a, b]) => spots[a][b]);
-          const shade = mix(level(values.reduce((s, v) => s + v, 0) / 4));
+          const shade = tint(values.reduce((s, v) => s + v, 0) / 4);
           parts.push([
             ps.reduce((s, p) => s + p[2], 0) / 4,
             svg("path", {
@@ -283,7 +291,7 @@ function surface(options, width) {
             y: pad.t + h - (j + 1) * ch,
             width: cw + 0.6,
             height: ch + 0.6,
-            fill: mix(level(value)),
+            fill: tint(value),
             opacity: 0.75,
           }),
         );
@@ -296,16 +304,30 @@ function surface(options, width) {
           const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
           const v = c.map(([a, b]) => grid[a][b] - value);
           if (!v.every(Number.isFinite)) continue;
+          const at = (a, b) =>
+            f(x[0] + ((x[1] - x[0]) * a) / N, y[0] + ((y[1] - y[0]) * b) / N) - value;
           const cuts = [];
           for (let k = 0; k < 4; k++) {
             const m = (k + 1) % 4;
             if (v[k] < 0 === v[m] < 0) continue;
-            const t = v[k] / (v[k] - v[m]);
-            cuts.push([
-              pad.l + (c[k][0] + (c[m][0] - c[k][0]) * t) * cw,
-              pad.t + h - (c[k][1] + (c[m][1] - c[k][1]) * t) * ch,
-            ]);
+            // Halve the edge until the crossing is exact enough to look smooth.
+            const [from, to] = [c[k], c[m]];
+            const point = (t) => [
+              from[0] + (to[0] - from[0]) * t,
+              from[1] + (to[1] - from[1]) * t,
+            ];
+            let [lo, hi] = [0, 1];
+            for (let n = 0; n < 8; n++) {
+              const mid = (lo + hi) / 2;
+              if (at(...point(mid)) < 0 === v[k] < 0) lo = mid;
+              else hi = mid;
+            }
+            const [a, b] = point((lo + hi) / 2);
+            cuts.push([pad.l + a * cw, pad.t + h - b * ch]);
           }
+          // Where four lines meet, the middle says which corners belong together.
+          if (cuts.length === 4 && at(i + 0.5, j + 0.5) < 0 !== v[0] < 0)
+            cuts.push(cuts.shift());
           for (let k = 0; k + 1 < cuts.length; k += 2)
             d += `M${cuts[k].map((n) => n.toFixed(1)).join(" ")}L${cuts[k + 1].map((n) => n.toFixed(1)).join(" ")}`;
         }
@@ -358,7 +380,7 @@ function surface(options, width) {
 
   const keys = kit.legend(paths.map((p) => ({ label: p.label, color: p.paint })));
   const ramp = el("i", { className: "ramp" });
-  ramp.style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(mix).join(", ")})`;
+  ramp.style.background = `linear-gradient(to right, ${[0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((t) => tint(z[0] + (z[1] - z[0]) * t)).join(", ")})`;
   const short = (n) => number(Number(n.toPrecision(3)));
   keys.append(el("span", {}, `${options.zLabel ?? "z"}  ${short(z[0])}`, ramp, short(z[1])));
   return el(

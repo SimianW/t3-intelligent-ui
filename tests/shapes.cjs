@@ -153,6 +153,25 @@ const cases = {
     await page.getByText("Short", { exact: true }).click();
     assert.equal(await below(), first);
   },
+  async "the zero contour of a saddle runs straight through the middle"(open) {
+    const page = await open(
+      `show({},(v,w)=>surface({f:(x,y)=>x*x-y*y,x:[-1,1.33],y:[-1,1.33],levels:[0],aria:"Saddle"},w))`,
+    );
+    const worst = await page.evaluate(() => {
+      const map = document.querySelector('svg[aria-label$="contour lines"]');
+      const line = [...map.querySelectorAll("path")].find((p) => p.getAttribute("fill") === "none");
+      const box = line.getBBox();
+      const points = line.getAttribute("d").match(/[-\d.]+ [-\d.]+/g).map((p) => p.split(" ").map(Number));
+      return Math.max(
+        ...points.map(([px, py]) => {
+          const x = -1 + (2.33 * (px - box.x)) / box.width;
+          const y = 1.33 - (2.33 * (py - box.y)) / box.height;
+          return Math.abs(Math.abs(x) - Math.abs(y));
+        }),
+      );
+    });
+    assert(worst < 0.01, String(worst));
+  },
   async "a control hides where it does nothing"(open) {
     const page = await open(
       `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,
