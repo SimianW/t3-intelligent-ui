@@ -1,46 +1,75 @@
 # T3 Intelligent UI
 
-An experiment in making answers interactive inside T3 Code. For a question like “Why do star trails curve?”, a reader can change the exposure time and see the arcs grow. For “What is UTC?”, a sentence is enough.
+An agent skill for interactive explanations in T3 Code. Move a point along a curve, follow a request across files, or change when a second request arrives to see why a database read happens twice.
 
-**Status** · The diagram and star trail simulation work in a browser. The agent skill, shared components, and local builder are proposed. This repository does not install anything into T3 Code.
+![An adjustable secant and tangent, with the computed slopes below](docs/secant.png)
 
-## Explore the design
+## Install
 
-Download or clone the repository and open [the interactive diagram](docs/architecture.html) in a browser. Switch between **Interactive**, **Text only**, and **Preview error** to trace each route. Solid outlines indicate existing capabilities. Dashed outlines mark proposed additions.
+Use Node.js 20 or newer. Copy the [skill directory](skills/t3-visual) into a skills directory your agent discovers. For Codex on macOS or Linux, run these commands from this checkout.
 
-![The agent uses skill guidance to choose text or a local HTML build. A preview can lead to revision or inline rendering. The displayed view updates local state.](docs/architecture.png)
+```sh
+mkdir -p ~/.agents/skills
+cp -R skills/t3-visual ~/.agents/skills/
+```
 
-## How a response would work
+If you already manage skills in a shared repository, use its normal update process instead of overwriting a customized copy. For Claude Code, use `~/.claude/skills`. Open a new conversation in T3 Code.
 
-1. The agent reads the question and conversation context. A skill gives the agent examples of when a visual would save the reader work. A plain answer goes straight to chat.
-2. For a visual answer, the agent specifies the data, layout, and interactions. A local script combines these with shared components and styles in one HTML document.
-3. The agent uses T3's existing `html_preview` tool to inspect the output at narrow and wide widths. If a label clips or a script fails, the agent revises the input and previews again. If the problem persists, the agent returns the answer in text.
-4. T3's `html_render` tool inserts the result into the conversation. Controls update the view inside the frame. The design requires no additional MCP server.
+The agent can choose the skill from its description. For hosts that only list names, add this optional guidance to your agent instructions, adjusting the path to match the installation.
 
-The first version keeps state within a single view. It makes no promise that a selection will survive a reload or reach the model on a later turn. Passing a selection back to the agent would need a separate host integration.
+> In T3 Code, use `~/.agents/skills/t3-visual/SKILL.md` when an explanation asks the reader to trace a path, track interacting parts or imagine what changes. Show that relationship inline without waiting to be asked. Skip it for quick answers, routine edits and text-only requests.
 
-## Try the example
+Try asking “Why does the slope through two points tell me the slope at one point as they approach each other?” You can also request `$t3-visual` explicitly in Codex. Models vary in when they choose a visual.
 
-Open [the star trail simulation](examples/star-trails.html) locally. Drag the exposure slider or use the arrow keys. At six hours, the simulated sky rotates about 90.2 degrees. The calculation uses a sidereal day of about 1,436 minutes. The generated star field illustrates the motion and does not represent a particular night.
+## Build a view
 
-Both HTML files work offline. The examples use no API keys or remote scripts.
+The skill includes all its runtime assets. It needs no package install or extra MCP server. From the repository root, run the following command.
 
-## Run the browser checks
+```sh
+node skills/t3-visual/scripts/build.mjs <<'JS'
+show({ rate: range("Playback speed", 1, 3, 0.25, 1.5) },
+  ({rate}) => stats([["Minutes left", (60 / rate).toFixed(1)]]))
+JS
+```
 
-With Node.js and npm installed, run these commands from the repository root.
+Open the printed file locally. In T3 Code, the agent passes that path to `html_preview`, checks the result, and uses `html_render` to display it in chat. The model only needs to write the view. The local builder adds styling, controls and renderers.
+
+| Try this file with `node skills/t3-visual/scripts/build.mjs <file>` | What to inspect |
+| --- | --- |
+| [Secant and tangent](examples/views/secant.js) | Move through zero. The secant disappears while the limiting slope remains. |
+| [Overlapping requests](examples/views/overlap.js) | Move B across the write time. Switch to a shared promise. |
+| [Cache lookup](examples/views/cache.js) | Trace an early return or a database read and follow the highlighted source lines. |
+| [Build and display](examples/views/build.js) | Follow a view through assembly, display and interaction. |
+
+![Two database reads on the same time scale](docs/overlap.png)
+
+## How it works
+
+The [skill instructions](skills/t3-visual/SKILL.md) describe the compact API. The agent chooses the data, view and controls. An explanation that only needs a sentence can skip the entire rendering path.
+
+![Data flows from the question to the agent, local builder, preview and inline view. Failed previews can fall back to text.](docs/architecture.png)
+
+Open [the interactive architecture diagram](docs/architecture.html) locally to switch between the three routes. [Star trails](examples/star-trails.html) is a separate hand-written example from the initial feasibility study.
+
+The builder checks JavaScript syntax without executing the view. Opening the generated file **does execute JavaScript**. Only open trusted views. The document's content policy blocks remote scripts, images and fetches. It is not a security boundary for arbitrary code. Keep private data out of views and pass external labels as text. Files remain in the system temporary directory until removed.
+
+Controls update locally. A slider move needs no model call. Selections do not automatically reach the next turn or survive a reload. Plots sample functions numerically, so explicitly mark known holes and separate disconnected branches. Split dense diagrams into smaller paths for phone screens. The renderer accepts up to 24 nodes and 40 edges per graph. It rejects missing or ambiguous steps in a highlighted path. For parallel edges, specify the incoming edge label as in `active: ["a", ["b", "yes"]]`.
+
+## Verification
+
+Run the browser checks from the repository root. Playwright is only required for development.
 
 ```sh
 npm install --no-save --no-package-lock playwright@1.65.0
 npx playwright install chromium
 node tests/check.cjs
+node tests/views.cjs
 ```
 
-The checks switch diagram paths, change the exposure, verify the angle and canvas updates, and check page width in light and dark themes. They run on local files in Chromium. They do not exercise a live T3 conversation or measure generation latency.
+The checks exercise the examples in Chromium at phone and desktop widths in light and dark themes. They verify observable output including a discontinuity, an undefined slope, cache timing, code highlights, and literal markup in labels. Live model decisions and T3 delivery require separate checks.
 
-## Design references
+## References
 
-OpenAI's [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/) describes a trained model, streaming compilation, a sandboxed runtime, and platform renderers. This experiment uses T3's existing HTML tools. Whether skill instructions can reliably guide the model's choices, and how quickly the view becomes usable on mobile, remain open questions.
+OpenAI's [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/) describes a trained model, streaming compiler, sandboxed runtime and platform renderers. This project uses the HTML tools that T3 Code already provides. It does not reproduce ChatGPT's streaming engine or native mobile renderer.
 
-See also [Intelligent UI in ChatGPT](https://help.openai.com/en/articles/20001598-intelligent-ui-in-chatgpt) for product behavior and limitations.
-
-This is an independent project. It has no affiliation with OpenAI or T3 Code.
+See [Intelligent UI in ChatGPT](https://help.openai.com/en/articles/20001598-intelligent-ui-in-chatgpt) for product behavior and limitations. This independent project has no affiliation with OpenAI or T3 Code.
