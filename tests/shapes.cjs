@@ -637,6 +637,18 @@ const cases = {
     assert.equal(new Set(spots.map(([, y]) => y)).size, 3);
     assert.equal(await page.locator("svg [opacity='0.45']").count(), 0);
   },
+  async "the figure opens with room for its tallest step"(open) {
+    const page = await open(
+      `show({c:choice("Case",["low","high"],0,{n:[1,2]}),n:range("n",1,4,1,1)},({c,n},w)=>[note("case "+c+" at "+n),cells({rows:Array.from({length:n+c*2},()=>[1,2])},w)])`,
+    );
+    const tall = () => page.locator(".visual").evaluate((n) => n.offsetHeight);
+    const first = await tall();
+    assert.equal(await page.locator(".note").textContent(), "case 0 at 1");
+    assert.equal(await page.getByRole("slider").inputValue(), "1");
+    assert.equal(await page.locator(".left").count(), 0);
+    await page.getByRole("slider").press("End");
+    assert.equal(await tall(), first);
+  },
 };
 
 async function sheet(browser) {
@@ -657,6 +669,9 @@ async function sheet(browser) {
   const tall = build(`show({},(v,w)=>[note("Lead"),...[1,2,3,4].map(()=>cells({rows:[[1],[2],[3],[4]]},w))])`);
   await crowded.goto(tall.replace("view.html", "check.html"));
   await crowded.locator(".hole").first().waitFor();
+  const height = Number(lines.join("\n").match(/HEIGHT for html_render: (\d+)/)?.[1]);
+  const real = Number(lines.join("\n").match(/LAYOUT at 728: (\d+) tall/)[1]);
+  assert(height >= real + 16 && height < real + 32, `${height} for ${real}`);
   assert(lines.some((line) => /^LAYOUT at 728: \d+ tall, \d+% filled/.test(line)));
   const fixes = lines.filter((line) => line.startsWith("FIX")).join();
   assert(/screens\. Aim for one/.test(fixes) && /of 728 across/.test(fixes), fixes);

@@ -130,6 +130,8 @@ function survey(app) {
   if (small.length) advice.push(`text of ${small.map(([size, words]) => `${size}px "${words}"`).join(", ")} is too small to read.`);
 
   console.log(`LAYOUT at ${WIDE}: ${tall} tall, ${Math.round(used * 100)}% filled\n${blocks.join("\n")}`.slice(0, 480));
+  // T3 Code adds a gutter of 8 above and below. A height even one pixel short locks the frame and makes it scroll inside.
+  console.log(`HEIGHT for html_render: ${Math.ceil((tall + 20) / 10) * 10}`);
   console.log(advice.length ? `FIX ${advice.join("\nFIX ")}`.slice(0, 480) : "LAYOUT fits one screen with no large gap.");
 
   const copy = app.cloneNode(true);

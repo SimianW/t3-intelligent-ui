@@ -1020,6 +1020,73 @@ const {
       }
     }
 
+    // T3 Code sizes the frame when the figure opens. A step that grows later would scroll inside it,
+    // so walk the steps once and keep room for the tallest.
+    function reserve() {
+      section.style.minHeight = "";
+      const sliders = [...section.querySelectorAll(".controls input[type=range]")];
+      const groups = [...section.querySelectorAll(".controls [role=radiogroup]")].map((group) => [
+        ...group.querySelectorAll("input"),
+      ]);
+      if (!sliders.length && !groups.length) return;
+      const start = { sliders: sliders.map((s) => s.value), radios: groups.map((g) => g.find((r) => r.checked)) };
+      const fire = (input) => input.dispatchEvent(new Event("input", { bubbles: true }));
+      const words = [...section.querySelectorAll(".controls input[type=text]")].map((input) => [input, input.value]);
+      const open = section.offsetHeight;
+      const until = performance.now() + 250;
+      let most = open;
+      const at = (slider, share) => {
+        if (performance.now() > until || slider.closest("[hidden]")) return;
+        const [min, max, step] = [slider.min, slider.max, slider.step].map(Number);
+        slider.value = min + Math.round(((max - min) * share) / step) * step;
+        fire(slider);
+        most = Math.max(most, section.offsetHeight);
+      };
+      const cases = [null, ...groups.flatMap((group, i) => group.map((radio) => [radio, start.radios[i]]))];
+      // The landing and last steps of every case come first, the steps between only while there is time.
+      for (const shares of [[1], [0.5, 0], [0.75, 0.25], [0.9, 0.6, 0.4, 0.1]])
+        for (const one of cases) {
+          if (performance.now() > until) break;
+          if (one) {
+            one[0].checked = true;
+            fire(one[0]);
+            most = Math.max(most, section.offsetHeight);
+          }
+          const lead = sliders.findLast((slider) => !slider.closest("[hidden]"));
+          if (lead) for (const share of shares) at(lead, share);
+          if (!one) {
+            for (const slider of sliders)
+              if (slider !== lead)
+                for (const share of shares) {
+                  const was = slider.value;
+                  at(slider, share);
+                  slider.value = was;
+                  fire(slider);
+                }
+            continue;
+          }
+          one[1].checked = true;
+          fire(one[1]);
+        }
+      for (const radio of start.radios) {
+        radio.checked = true;
+        fire(radio);
+      }
+      for (const [input, value] of words)
+        if (input.value !== value) {
+          input.value = value;
+          fire(input);
+        }
+      sliders.forEach((slider, i) => {
+        slider.value = start.sliders[i];
+        fire(slider);
+      });
+      section.querySelectorAll(".left").forEach((node) => node.classList.remove("left"));
+      slots.length = 0;
+      draw();
+      if (most > section.offsetHeight) section.style.minHeight = `${Math.min(most, open + 220)}px`;
+    }
+
     // Two sliders in a row are usually compared, so they share a line if that costs no height.
     function pairSliders() {
       const panel = section.querySelector(":scope > .controls");
@@ -1059,6 +1126,7 @@ const {
       spreadSpots();
       codeStaysWide = false;
       draw();
+      reserve();
     }
 
     if (entries.length) {
