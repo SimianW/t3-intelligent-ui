@@ -72,7 +72,8 @@ function surface(options, width) {
       const all = paths.flatMap((path) => path.points);
       const some = all.filter((_, i) => i % Math.ceil(all.length / 40) === 0);
       let best = -1;
-      for (const turn of [-0.6, 0.6, -2.5, 2.5, -1.3, 1.3]) {
+      // x always runs to the right, as on the map beside it.
+      for (const turn of [-0.6, 0.6, -0.25, 0.25, -1, 1]) {
         const nearest = new Map();
         const cell = (u, v) => `${Math.round(u * 24)},${Math.round(v * 24)}`;
         for (let i = 0; i <= N; i++)
