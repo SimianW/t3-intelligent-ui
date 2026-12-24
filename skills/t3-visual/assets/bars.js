@@ -19,8 +19,14 @@ function bars(options, width) {
     });
     return { label: String(label), list, total: list.reduce((s, p) => s + p.amount, 0) };
   });
-  const max = options.max ?? Math.max(...rows.map((row) => row.total), 1e-12);
-  const show = (n) => number(Number(n.toPrecision(4))) + (unit ? `\u00a0${unit}` : "");
+  const largest = Math.max(...rows.map((row) => row.total), 1e-12);
+  // A full track reads as the whole, so percentages are drawn out of 100.
+  const percent = unit === "%" && largest <= 100;
+  const max = options.max ?? (percent ? 100 : largest);
+  const digits = rows.some(({ list }) => list.some(({ amount }) => Math.abs(amount - Math.round(amount)) > 0.004)) ? 1 : 0;
+  const rounded = (n) => (n > 0 && n < 0.05 ? "<0.1" : n.toFixed(digits));
+  const show = (n) =>
+    (percent ? rounded(n) : number(Number(n.toPrecision(4)))) + (unit ? `\u00a0${unit}` : "");
   const root = el("div", { className: "bars" });
   root.setAttribute("role", "group");
   if (options.aria) root.setAttribute("aria-label", options.aria);

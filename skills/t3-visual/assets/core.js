@@ -972,9 +972,29 @@ const {
       output.addEventListener("pointercancel", end);
     });
 
+    // Two sliders in a row are usually compared, so they share a line if that costs no height.
+    function pairSliders() {
+      const panel = section.querySelector(":scope > .controls");
+      if (!panel) return;
+      panel.querySelectorAll(":scope > .turn").forEach((node) => node.remove());
+      if (width < 560) return;
+      const top = (node) => Math.round(node.getBoundingClientRect().top + node.offsetHeight / 2);
+      const nodes = [...panel.children].filter((node) => node.offsetHeight);
+      for (let i = 1; i < nodes.length - 1; i++) {
+        const [before, one, two] = nodes.slice(i - 1, i + 2);
+        if (!one.matches(".range") || !two.matches(".range") || before.matches(".range")) continue;
+        if (Math.abs(top(before) - top(one)) > 6 || Math.abs(top(one) - top(two)) < 6) continue;
+        const height = panel.offsetHeight;
+        const turn = el("i", { className: "turn" });
+        one.before(turn);
+        if (panel.offsetHeight > height + 6 || Math.abs(top(one) - top(two)) > 6) turn.remove();
+      }
+    }
+
     function resize() {
       if (output.clientWidth === width) return;
       width = output.clientWidth;
+      pairSliders();
       codeStaysWide = false;
       draw();
     }

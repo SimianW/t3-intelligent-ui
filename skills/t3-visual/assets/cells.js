@@ -84,6 +84,8 @@ function cells(options, width) {
   });
   root.style.display = "block";
   root.dataset.grid = "";
+  const all = rows.flat();
+  root.dataset.blank = (all.filter((value) => value == null || text(value).trim() === "").length / all.length).toFixed(2);
   const left = (c) => side + 1 + starts[c];
   const upper = (r) => top + 1 + r * tall;
   const write = (value, tx, ty, attributes = {}) => {

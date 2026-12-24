@@ -591,7 +591,9 @@ function plot(given, width) {
       stroke: color(c ?? 1),
     })),
   ].filter((line) => line.label);
-  if (named.length) {
+  // One line named like its axis needs no key.
+  const plain = named.length === 1 && String(options.yLabel ?? "").startsWith(named[0].label);
+  if (named.length && !plain) {
     const legend = document.createElement("div");
     legend.className = "plot-names";
     Object.assign(legend.style, {

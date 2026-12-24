@@ -517,6 +517,19 @@ const cases = {
     const page = await open(`show({},()=>[note("x"),stats([["term",(-0.0001).toFixed(3)],["other","-0.500"]])])`);
     assert.deepEqual(await page.locator(".stats dd").allTextContents(), ["0.000", "-0.500"]);
   },
+  async "percentages fill their track out of 100 with equal decimals"(open) {
+    const page = await open(`show({},()=>bars({unit:"%",items:[["a",68.02],["b",26.7],["c",0.01],["d",0]]}))`);
+    const [wide, whole] = await page.locator(".bar").first().evaluate((n) => [n.firstChild.offsetWidth, n.offsetWidth]);
+    assert(Math.abs(wide / whole - 0.68) < 0.02, `${wide} of ${whole}`);
+    assert.deepEqual(await page.locator(".bar-name b").allTextContents(), ["68.0\u00a0%", "26.7\u00a0%", "<0.1\u00a0%", "0.0\u00a0%"]);
+  },
+  async "two sliders that belong together share a line"(open) {
+    const page = await open(
+      `show({c:choice("Case",["Uneven groups","Half and half","One apart","Equal cures"],0),a:range("New drug men %",0,100,1,20),b:range("Old drug men %",0,100,1,80)},()=>note("x"))`,
+    );
+    const tops = await page.locator(".range").evaluateAll((all) => all.map((n) => Math.round(n.getBoundingClientRect().top)));
+    if (page.viewportSize().width > 480) assert.equal(tops[0], tops[1]);
+  },
 };
 
 async function sheet(browser) {
