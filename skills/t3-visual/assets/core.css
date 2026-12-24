@@ -552,6 +552,11 @@ button:focus-visible,
   align-items: end;
 }
 
+/* A matrix makes the row tall, so the sentence stays at its middle. */
+.headline:has(.matrix) {
+  align-items: center;
+}
+
 .headline .stats {
   display: flex;
   gap: 22px;

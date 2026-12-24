@@ -537,6 +537,19 @@ const cases = {
     const tops = await page.locator(".range").evaluateAll((all) => all.map((n) => Math.round(n.getBoundingClientRect().top)));
     if (page.viewportSize().width > 480) assert.equal(tops[0], tops[1]);
   },
+  async "a line longer than the plane stays off the axis numbers"(open) {
+    const page = await open(
+      `show({},(v,w)=>plane({x:[-3,3],y:[-1.5,3],lines:[{points:[[-5,-5],[5,5]],color:3}]},Math.min(w,300)))`,
+    );
+    const spill = await page.locator("svg path[stroke='var(--c3)']").evaluate((line) => {
+      const id = line.getAttribute("clip-path")?.match(/#([^)]+)/)?.[1];
+      const room = id && document.getElementById(id)?.firstChild;
+      const numbers = [...line.ownerSVGElement.querySelectorAll("text")].filter((n) => n.getAttribute("text-anchor") === "middle");
+      return { clipped: !!room && Number(room.getAttribute("height")) < Number(numbers[0].getAttribute("y")) - 6, ticks: numbers.length };
+    });
+    assert(spill.clipped);
+    assert(spill.ticks >= 5, `${spill.ticks} numbers`);
+  },
 };
 
 async function sheet(browser) {
