@@ -95,12 +95,17 @@ function modules(options, width) {
         el("span", {}, file.id),
       );
       if (file.about) chip.append(el("small", {}, file.about));
-      if (columns === 1 && file.uses.length)
+      const calls = file.uses.filter((e) => !e.dash);
+      for (const edge of columns === 1 ? file.uses.filter((e) => e.dash) : [])
+        chip.append(
+          el("small", {}, `⇢ ${edge.label || "event"} (${edge.to.id.split("/").pop()})`),
+        );
+      if (columns === 1 && calls.length)
         chip.append(
           el(
             "small",
             { className: "uses" },
-            "→ " + [...new Set(file.uses.map((e) => e.to.id.split("/").pop()))].join(", "),
+            "→ " + [...new Set(calls.map((e) => e.to.id.split("/").pop()))].join(", "),
           ),
         );
       chip.setAttribute("aria-pressed", String(file === chosen));
@@ -242,9 +247,18 @@ function modules(options, width) {
       return button;
     }),
   );
+  const between = (a, b) => {
+    const edge = [...a.uses, ...b.uses].find(
+      (e) => (e.from === a && e.to === b) || (e.from === b && e.to === a),
+    );
+    return edge?.dash ? ` ⇢ ${edge.label} ⇢ ` : " → ";
+  };
   const path = route && el("p", { className: "path" });
   route?.files.forEach((file, i) =>
-    path.append(...(i ? [" → "] : []), el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`),
+    path.append(
+      ...(i ? [between(route.files[i - 1], file)] : []),
+      el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`,
+    ),
   );
   return el(
     "div",

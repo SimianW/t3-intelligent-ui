@@ -371,12 +371,27 @@ const {
       el("div", {}, ...[left(a)].flat(Infinity)),
       el("div", {}, ...[right(b)].flat(Infinity)),
     );
+    // Code that would wrap in its column goes above or below instead.
+    if (
+      side &&
+      width >= 560 &&
+      [a, b].some((room, i) =>
+        [...node.children[i].querySelectorAll(".code")].some((c) => codeWidth(c) > room),
+      )
+    )
+      return split(width, left, right, share, false);
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
     }
     return node;
   }
+
+  const codeWidth = (node) =>
+    64 +
+    Math.max(
+      ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
+    );
 
   // Two small views to compare, side by side even on a phone.
   function pair(width, left, right) {
@@ -427,13 +442,11 @@ const {
       if (width < 560) return items;
       const out = [];
       const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
-      const lines = (item) =>
-        Math.max(...item.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace"))) + 64;
       for (let i = 0; i < items.length; i++) {
         // Short code stands beside the figure it drives.
         if (
           items[i].matches?.(".code") &&
-          lines(items[i]) + span(items[i + 1]) + 28 <= width
+          codeWidth(items[i]) + span(items[i + 1]) + 28 <= width
         ) {
           const [source, drawn] = [items[i], items[i + 1]];
           const keys = [];
@@ -444,7 +457,7 @@ const {
           // Equal halves keep the code still while the figure changes width.
           const half = (width - 28) / 2;
           row.style.gridTemplateColumns =
-            lines(source) <= half && span(drawn) <= half
+            codeWidth(source) <= half && span(drawn) <= half
               ? "repeat(2, minmax(0, 1fr))"
               : `minmax(0, 1fr) ${span(drawn)}px`;
           out.push(row);
@@ -456,7 +469,8 @@ const {
         while (
           drawn &&
           drawn < width * 0.55 &&
-          items[i + 1]?.matches?.(".note, .stats, .legend, .code")
+          items[i + 1]?.matches?.(".note, .stats, .legend, .code") &&
+          !(items[i + 1].matches(".code") && codeWidth(items[i + 1]) + drawn + 28 > width)
         )
           (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
         const figure = items[i - text.length - keys.length];
