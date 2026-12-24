@@ -53,7 +53,7 @@ function cells(options, width) {
   const upper = (r) => top + 1 + r * tall;
   const write = (value, tx, ty, attributes = {}) => {
     const shown = text(value);
-    const room = attributes.room ?? size - 4;
+    const room = attributes.room ?? size - 12;
     delete attributes.room;
     const scale = Math.min(1, room / Math.max(1, textWidth(shown, FONT)));
     root.append(

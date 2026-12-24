@@ -155,6 +155,7 @@ function modules(options, width) {
       const { from, to } = edge;
       if (from === to) continue;
       const hot = lit(edge);
+      if (route && !hot) continue;
       const far = !hot && (route || chosen) && !(!route && reach.has(from) && (reach.has(to) || to === chosen));
       const paint = route ? (hot ? "var(--c1)" : "var(--dim)") : to === chosen ? "var(--c2)" : from === chosen ? "var(--c1)" : "color-mix(in srgb, var(--ink) 60%, var(--paper))";
       const [a, b] = [box(from), box(to)];
