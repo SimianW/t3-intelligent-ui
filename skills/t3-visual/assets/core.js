@@ -12,6 +12,7 @@ const {
   random,
   split,
   pair,
+  panels,
   legend,
   note,
   stats,
@@ -463,6 +464,77 @@ const {
     return split(width, left, right, 0.5, true);
   }
 
+  function panels(width, ...columns) {
+    const parts = columns.map((column) => {
+      const [title, make, share] = column;
+      if (typeof make !== "function")
+        throw new TypeError('panels: give each panel as ["Title", w => [shapes], share]');
+      return { title, make, share };
+    });
+    const GAP = 14;
+    const EDGE = 30;
+    const count = parts.length;
+    const side = count > 1 && width >= (count > 2 ? 640 : 560);
+    const room = width - GAP * (count - 1);
+    const draw = (widths) =>
+      parts.map(({ title, make }, i) =>
+        el(
+          "section",
+          { className: "panel" },
+          ...(title ? [el("h3", {}, ...rich(title))] : []),
+          ...[make(Math.floor(widths[i]) - EDGE)]
+            .flat(Infinity)
+            .filter((item) => item != null && item !== false)
+            .map((item) => (typeof item === "string" ? note(item) : item)),
+        ),
+      );
+    const board = el("div", { className: "panels" });
+    board.style.gap = `${GAP}px`;
+    if (!side) {
+      board.append(...draw(parts.map(() => width)));
+      return board;
+    }
+    const split = (weights) => {
+      const sum = weights.reduce((a, b) => a + b, 0);
+      return weights.map((weight) => (room * weight) / sum);
+    };
+    const chosen = kit.keep(null);
+    const now = scope.next;
+    let weights = parts.map(({ share }) => share ?? 1);
+    if (parts.every(({ share }) => share == null)) {
+      if (chosen.value?.width !== width) {
+        const options = count === 2 ? [[1, 1], [4, 5], [5, 4], [2, 3], [3, 2], [1, 2], [2, 1]] : [weights];
+        const ruler = el("div", { className: "ruler" });
+        document.body.append(ruler);
+        let best;
+        for (const option of options) {
+          const widths = split(option);
+          const drawn = draw(widths);
+          scope.next = now;
+          drawn.forEach((panel, i) => (panel.style.width = `${widths[i]}px`));
+          ruler.replaceChildren(...drawn);
+          const heights = drawn.map((panel) => panel.offsetHeight);
+          const cut = drawn.reduce(
+            (total, panel) =>
+              total +
+              [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0),
+            0,
+          );
+          const price = Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4;
+          if (!best || price < best.price - 6) best = { price, option };
+        }
+        ruler.remove();
+        scope.mounted.length = 0;
+        chosen.store({ width, option: best.option });
+      }
+      weights = scope.slots[now - 1].option;
+    }
+    const widths = split(weights);
+    board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
+    board.append(...draw(widths));
+    return board;
+  }
+
   function show(inputs, view) {
     if (typeof inputs === "function") [inputs, view] = [{}, inputs];
     if (typeof view !== "function")
@@ -575,6 +647,30 @@ const {
       return out;
     }
 
+    function arrange(items) {
+      const [first, second, ...rest] = items;
+      if (!first.matches?.(".note")) return beside(items);
+      first.classList.add("lead");
+      if (!second?.matches?.(".stats") || width < 560 || second.childElementCount > 3)
+        return [first, ...beside(items.slice(1))];
+      return [el("div", { className: "headline" }, first, second), ...beside(rest)];
+    }
+
+    // Captions differ in length from step to step. Hold the tallest so the figure stays still.
+    const held = new Map();
+    function settle() {
+      for (const name of [".lead", ".headline .stats"]) {
+        const node = output.querySelector(name);
+        if (!node) continue;
+        const key = `${name} ${width}`;
+        const [w, h] = held.get(key) ?? [0, 0];
+        const box = [Math.max(w, name === ".lead" ? 0 : node.offsetWidth), Math.max(h, node.offsetHeight)];
+        held.set(key, box);
+        if (box[0]) node.style.minWidth = `${box[0]}px`;
+        node.style.minHeight = `${box[1]}px`;
+      }
+    }
+
     function render() {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
@@ -595,22 +691,21 @@ const {
         throw new TypeError(
           "show view must return DOM elements, such as [plot(...), note(...)]",
         );
-      const held = output.contains(document.activeElement)
+      const focused = output.contains(document.activeElement)
         ? [...output.querySelectorAll("[tabindex],button")].indexOf(
             document.activeElement,
           )
         : -1;
       output.replaceChildren(
-        ...beside(
-          items.map((item) => (typeof item === "string" ? note(item) : item)),
-        ),
+        ...arrange(items.map((item) => (typeof item === "string" ? note(item) : item))),
       );
+      settle();
       dropRepeatedNames();
       for (const run of mounted) run();
-      if (held >= 0)
+      if (focused >= 0)
         output
           .querySelectorAll("[tabindex],button")
-          [held]?.focus({ preventScroll: true });
+          [focused]?.focus({ preventScroll: true });
     }
 
     output.addEventListener("pointerdown", (event) => {
@@ -966,6 +1061,7 @@ const {
     random,
     split,
     pair,
+    panels,
     legend,
     note,
     stats,

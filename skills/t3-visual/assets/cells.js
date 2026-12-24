@@ -22,9 +22,21 @@ function cells(options, width) {
     26,
     Math.min(options.size ?? Math.max(44, widest + 16), (W - side - 2) / count),
   );
-  const tall = Math.min(44, Math.max(28, size));
+  // Words need columns as wide as their own text. Numbers and letters look best as equal squares.
+  const wordy = !options.size && widest > 56;
+  const wide = Array.from({ length: count }, (_, c) =>
+    wordy
+      ? Math.max(44, ...[...rows.map((row) => row[c]), colLabels?.[c]].map((v) => textWidth(text(v), FONT) + 22))
+      : size,
+  );
+  const sum = wide.reduce((a, b) => a + b, 0);
+  const share = wordy ? Math.min((W - side - 2) / sum, 1.3) : 1;
+  const starts = [0];
+  for (let c = 0; c < count; c++) starts.push(starts[c] + Math.max(26, wide[c] * share));
+  const wideOf = (c) => starts[c + 1] - starts[c];
+  const tall = Math.min(rows.length > 8 ? 30 : rows.length > 6 ? 36 : wordy ? 34 : 44, Math.max(28, size));
   const top = colLabels || index ? 22 : 2;
-  const w = side + size * count + 2;
+  const w = side + starts[count] + 2;
   const pins = Object.entries(options.at ?? {}).filter(([, i]) => i != null);
   const under = new Map();
   for (const [name, place] of pins) {
@@ -48,11 +60,11 @@ function cells(options, width) {
     "font-family": "system-ui, sans-serif",
   });
   root.style.display = "block";
-  const left = (c) => side + 1 + c * size;
+  const left = (c) => side + 1 + starts[c];
   const upper = (r) => top + 1 + r * tall;
   const write = (value, tx, ty, attributes = {}) => {
     const shown = text(value);
-    const room = attributes.room ?? size - 12;
+    const room = attributes.room;
     delete attributes.room;
     const scale = Math.min(1, room / Math.max(1, textWidth(shown, FONT)));
     root.append(
@@ -101,14 +113,16 @@ function cells(options, width) {
       const group = svg("rect", {
         x: left(c),
         y: upper(r),
-        width: size,
+        width: wideOf(c),
         height: tall,
         fill,
         stroke: "var(--line)",
         opacity: out ? 0.35 : null,
       });
       root.append(group);
-      write(value, left(c) + size / 2, upper(r) + tall / 2, {
+      write(value, left(c) + wideOf(c) / 2, upper(r) + tall / 2, {
+        room: wideOf(c) - 12,
+        "font-weight": wordy && !paint ? 400 : 600,
         opacity: out ? 0.35 : null,
       });
     }
@@ -119,7 +133,7 @@ function cells(options, width) {
       svg("rect", {
         x: left(c) + 1,
         y: upper(r) + 1,
-        width: size - 2,
+        width: wideOf(c) - 2,
         height: tall - 2,
         rx: 3,
         fill: "none",
@@ -133,7 +147,7 @@ function cells(options, width) {
       svg("rect", {
         x: left(from),
         y: upper(0),
-        width: size * (to - from + 1),
+        width: left(to + 1) - left(from),
         height: tall * rows.length,
         rx: 3,
         fill: "none",
@@ -143,7 +157,8 @@ function cells(options, width) {
     );
   if (colLabels || index)
     for (let c = 0; c < count; c++)
-      write(colLabels ? colLabels[c] : c, left(c) + size / 2, 11, {
+      write(colLabels ? colLabels[c] : c, left(c) + wideOf(c) / 2, 11, {
+        room: wideOf(c) - 6,
         fill: "var(--dim)",
         "font-weight": colLabels ? 600 : 400,
         ...(colLabels ? {} : { "font-size": 11 }),
@@ -167,7 +182,7 @@ function cells(options, width) {
     const target = svg("rect", {
       x: left(0),
       y: upper(0),
-      width: size * count,
+      width: starts[count],
       height: tall * rows.length,
       fill: "transparent",
       tabindex: 0,
@@ -179,7 +194,7 @@ function cells(options, width) {
       const box = target.getBoundingClientRect();
       go(
         Math.floor(((event.clientY - box.top) / box.height) * rows.length),
-        Math.floor(((event.clientX - box.left) / box.width) * count),
+        starts.findLastIndex((x) => x <= ((event.clientX - box.left) / box.width) * starts[count]),
       );
     });
     target.addEventListener("keydown", (event) => {
@@ -199,7 +214,7 @@ function cells(options, width) {
   const hops = options.path ?? [];
   for (let i = 1; i < hops.length; i++) {
     const [a, b] = [hops[i - 1], hops[i]].map(([r, c]) => [
-      left(c) + size / 2,
+      left(c) + wideOf(c) / 2,
       upper(r) + tall / 2,
     ]);
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -218,7 +233,7 @@ function cells(options, width) {
   }
   const base = upper(rows.length - 1) + tall;
   for (const [col, names] of under) {
-    const px = left(col) + size / 2;
+    const px = left(col) + (wideOf(col) || size) / 2;
     if (col >= 0 && col < count)
       root.append(svg("path", { d: `M${px} ${base + 3}l5 8h-10z`, fill: "var(--ink)" }));
     names.forEach((name, i) =>

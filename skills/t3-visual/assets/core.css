@@ -41,27 +41,74 @@ body {
 }
 
 .controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 12px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
 }
 
 .control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;
-  gap: 4px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: 100%;
+}
+
+.control > span:first-child,
+.control > label:first-child {
+  color: var(--dim);
+  font-size: 13px;
 }
 
 .control output {
+  min-width: 2.2em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.control > input,
-.range > div,
-.choice {
-  grid-column: 1 / -1;
+.range {
+  flex: 1 1 280px;
+  flex-wrap: nowrap;
+}
+
+.range > label {
+  max-width: 45%;
+  line-height: 1.25;
+}
+
+.range > div {
+  flex: 1;
+  order: 1;
+}
+
+.range > output {
+  order: 2;
+}
+
+.steps {
+  flex: 1 1 300px;
+}
+
+.steps > div {
+  flex: 1;
+}
+
+.text {
+  flex: 1 1 240px;
+}
+
+.text input {
+  flex: 1 1 140px;
+}
+
+.hint {
+  flex-basis: 100%;
+}
+
+.ask {
+  flex: 1 1 100%;
 }
 
 input[type="range"] {
@@ -103,7 +150,6 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  justify-self: start;
   max-width: 100%;
   padding: 3px;
   border-radius: 9px;
@@ -157,11 +203,6 @@ input[type="range"]:focus-visible {
   display: none !important;
 }
 
-.long,
-.steps {
-  grid-column: 1 / -1;
-}
-
 .range > div {
   display: flex;
   align-items: center;
@@ -192,10 +233,6 @@ input[type="range"]:focus-visible {
 .beside > div {
   display: grid;
   gap: 14px;
-}
-
-.text {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .text input {
@@ -230,7 +267,6 @@ input[type="range"]:focus-visible {
 
 .steps > div {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   gap: 4px;
 }
@@ -284,13 +320,8 @@ button:focus-visible,
   padding: 5px 14px;
 }
 
-.ask {
-  grid-column: 1 / -1;
-  gap: 8px;
-}
-
 .ask > * {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   margin: 0;
 }
 
@@ -421,6 +452,63 @@ button:focus-visible,
 .note {
   margin: 0;
   white-space: pre-line;
+}
+
+.lead {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.headline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px;
+  align-items: center;
+}
+
+.headline .stats {
+  display: flex;
+  gap: 24px;
+}
+
+.panels {
+  display: grid;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 11px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.panel > h3 {
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.panel > h3 strong {
+  color: var(--ink);
+}
+
+.panel > svg {
+  margin-inline: auto;
+}
+
+.panel .stats {
+  grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+}
+
+.ruler {
+  position: absolute;
+  visibility: hidden;
 }
 
 .stats {
@@ -583,8 +671,12 @@ button:focus-visible,
 .modules {
   position: relative;
   display: grid;
-  gap: 26px 34px;
-  align-items: start;
+  gap: 30px;
+}
+
+.module-row {
+  display: grid;
+  gap: 30px;
 }
 
 .modules > svg {
@@ -596,9 +688,14 @@ button:focus-visible,
 }
 
 .module-stack {
-  display: grid;
-  gap: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-width: 0;
+}
+
+.module-stack > :last-child {
+  flex: 1;
 }
 
 summary {
@@ -613,7 +710,8 @@ details[open] > summary {
 
 .module {
   display: grid;
-  gap: 14px;
+  align-content: start;
+  gap: 10px;
   padding: 10px 12px 12px;
   border-radius: 10px;
   background: var(--soft);
@@ -628,15 +726,13 @@ details[open] > summary {
 }
 
 .narrow .module {
+  flex: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.narrow .module > b {
-  grid-column: 1 / -1;
-}
-
 .module > b {
+  grid-column: 1 / -1;
   color: var(--dim);
   font-size: 12px;
 }
@@ -645,6 +741,7 @@ details[open] > summary {
   position: relative;
   z-index: 1;
   display: grid;
+  align-content: start;
   padding: 5px 9px;
   background: var(--paper);
   text-align: left;
@@ -692,12 +789,13 @@ details[open] > summary {
 .routes {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 6px;
 }
 
 .path {
-  margin: 0 0 6px;
+  margin: 0 0 0 8px;
   font: 12px/1.8 var(--font-mono, ui-monospace, monospace);
 }
 

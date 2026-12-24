@@ -9,14 +9,22 @@ First name the one thing the reader pictures wrongly. Draw that, with their expe
 - **One set of numbers.** Every number and claim in the reply can be seen or set in the figure, general claims such as "any other start fails too" included. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
 - **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values. Show code whole and on every step light the line that runs, together with the call it runs in. When a value swings or drifts as the steps go by, plot the value itself against the step.
 - **Named parts.** Name an option by what it shows, such as "gap in the middle", and mark the line or value it changes. Every color, row and column says what it is, and things of different kinds, such as output and queues, get separate shapes. A color means one thing. Call figures by name, never left, right or above, since phones stack them. Axes hold still while stepping and refit when the case changes. The one-line conclusion and at most three live numbers go right under the controls, above the figure.
+- **One composed screen.** The reader sees 728 by 640 at once. Plan the arrangement before you write, like a designer with a fixed frame. Give the main drawing the most room. Put what explains it beside it in `panels`, and things to compare in equal panels. Tall blocks such as code, trees and stacks stand side by side, wide ones such as rows and timelines lie on top of each other. Every block must earn its place: drop what the reply says or another block shows.
 
-Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
+Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it.
 
-Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the caption of every step of every option. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
+Preview only `check.html`, at width 1120. On top is the figure at its real size, with empty areas and the end of the screen marked in dashes, and below are its states at phone width. The console gives the size and place of every block, then `FIX` lines. Look at the whole as a picture first: does the eye land on the main drawing, are the blocks in balance, is nothing tiny, lost or cut? Rearrange until the `FIX` lines are gone or you can say why the space is right. Then read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the caption of every step of every option. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild and look again, at most twice. Then `html_render` `view.html` with a title and the height the console gives. If building keeps failing, answer in text.
 
 ```js
-show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
-  ({ n, i }, w) => [cells({ values: [3, 1, 2], at: { n } }, w), note("**Why** …")])
+const runs = [run(true), run(false)] // the real algorithm, one saved state per step
+show({ i: choice("Order", ["Yours", "The book's"], 0, { s: [3, 5] }), s: steps(({ i }) => runs[i], 3) },
+  ({ i, s }, w) => [
+    note(`**${s.what}**`),
+    stats([["Compared", s.count]]),
+    panels(w,
+      ["Code", () => [code(SOURCE, [s.line])]],
+      ["The list now", w => [cells({ values: s.list, at: { i: s.at } }, w), lanes({ rows: [["Waiting", s.queue]] }, w)]]),
+  ])
 ```
 
 **Controls** go in `show`'s first argument, `{}` for none. The view gets their values.
@@ -28,6 +36,8 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `ask(question, [options], rightIndex, why)` lets the reader commit before seeing. Gives the picked index or -1.
 - `again(label)` press count, for `random(count)` which returns a repeatable generator.
 - `when(control, ({i})=>i===2)` hides a control in cases where it does nothing.
+
+**Layout.** `panels(w, ["Title", w=>[shapes]], ["Title", w=>[shapes], share])` sets two to four cards of equal height side by side and stacks them on phones. Two cards without shares get the split that comes out lowest. Always pass on the inner `w`. Blocks outside panels stack at full width. Plan with rough sizes: a cell is 44 square, a code line 20 tall and 7 per letter, a tree level 60, a lane 45, a message 37, a plot 260 tall, a graph node 100 apart.
 
 **Shapes** take `(options, w)`. Compose them freely. Colors are 1 to 6: 1 main, 2 contrast, 3 good, 5 wrong. Surprising is not wrong. Keep one color per thing.
 - `plot({x:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` The y axis fits what is drawn. Pass `y:[lo,hi]` only for a curve with a pole.
@@ -44,7 +54,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `lanes({rows:[[name,[item,[item,color]],color]]})` queues, stacks and buffers, next item first.
 - `bars({items:[[label,value,color]], unit, share:true})` For parts, value is `[[name,amount,color]]`.
 - `crowd({groups:[[label,count,color]]})` one dot per case.
-- `code(source,[lines])`, `stats([[label,value]])` rounds raw numbers itself and takes a matrix `[[1,0],[0,1]]`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
+- `code(source,[lines])`, `stats([[label,value]])` rounds raw numbers itself and takes a matrix `[[1,0],[0,1]]`, `note(text)`, `legend([[label,color]])`, `pair(w, w=>left, w=>right)` two halves even on phones.
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 

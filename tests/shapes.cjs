@@ -383,6 +383,30 @@ const cases = {
     await page.getByRole("slider").press("End");
     assert.equal(await page.locator("svg[role=img] circle").count(), 0);
   },
+  async "panels share one row on a wide screen and stack on a phone"(open) {
+    const page = await open(
+      `show({n:range("n",0,1,1,0)},({n},w)=>panels(w,["Code",()=>[code("a\\nb\\nc")]],["Stack",w=>[note("inner "+w),lanes({rows:[["q",[n]]]},w)]]))`,
+    );
+    const boxes = () => page.locator(".panel").evaluateAll((all) => all.map((p) => p.getBoundingClientRect().toJSON()));
+    const [a, b] = await boxes();
+    if (page.viewportSize().width < 480) assert(b.y > a.bottom && a.width === b.width);
+    else {
+      assert.equal(a.y, b.y);
+      assert.equal(a.height, b.height);
+      const inner = Number((await page.getByText("inner").innerText()).slice(6));
+      assert(Math.abs(inner - (b.width - 30)) <= 1);
+    }
+    await page.getByRole("slider").press("End");
+    assert.deepEqual((await boxes())[1], b, "panels keep their split while stepping");
+  },
+  async "a folder with many files spreads out instead of growing one long column"(open) {
+    const page = await open(
+      `const many=Array.from({length:12},(_,i)=>["p"+i+".js","does "+i]);show({},(v,w)=>modules({groups:[["cli",[["main.js"]]],["core",[["pipe.js"]]],["plugins",many]],edges:[["main.js","pipe.js"],["pipe.js","p0.js"]]},w))`,
+    );
+    const board = await page.locator(".modules").boundingBox();
+    assert.equal(await page.locator(".module button").count(), 14);
+    assert(board.height < (page.viewportSize().width < 480 ? 620 : 400), String(board.height));
+  },
 };
 
 async function sheet(browser) {
@@ -392,11 +416,27 @@ async function sheet(browser) {
   );
   await page.goto(view.replace("view.html", "check.html"));
   await page.locator("#sheet").waitFor();
-  assert.deepEqual(await page.locator(".state .note").allTextContents(), ["A0", "A0", "A2", "B0", "B2"]);
+  assert.deepEqual(await page.locator("#sheet .state .note").allTextContents(), ["A0", "A0", "A2", "B0", "B2"]);
   const warning = await page.getByRole("alert").innerText();
   assert(warning.includes("n (A): nothing changes at 3") && warning.includes("n (B)"));
   await page.close();
   console.log("the check sheet shows both ends and flags a dead position");
+  const lines = [];
+  const crowded = await browser.newPage({ viewport: { width: 1120, height: 800 } });
+  crowded.on("console", (message) => lines.push(message.text()));
+  const tall = build(`show({},(v,w)=>[note("Lead"),...[1,2,3,4].map(()=>cells({rows:[[1],[2],[3],[4]]},w))])`);
+  await crowded.goto(tall.replace("view.html", "check.html"));
+  await crowded.locator(".hole").first().waitFor();
+  assert(lines.some((line) => /^LAYOUT at 728: \d+ tall, \d+% filled/.test(line)));
+  const fixes = lines.filter((line) => line.startsWith("FIX")).join();
+  assert(/screens\. Aim for one/.test(fixes) && /empty \d+x\d+/.test(fixes), fixes);
+  lines.length = 0;
+  const good = build(`show({},(v,w)=>[note("Lead"),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`);
+  await crowded.goto(good.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => line.includes("fits one screen with no large gap")), lines.join());
+  await crowded.close();
+  console.log("the check sheet measures height and empty space");
 }
 
 const mistakes = {
