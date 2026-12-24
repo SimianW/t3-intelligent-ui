@@ -36,8 +36,10 @@ function cells(options, width) {
     );
   if (count > fits && rows.length <= 3 && !options.path && !options.pick && !options.range)
     return folded(options, rows, count, fits, W, side);
+  // Short entries may get narrower than the usual least width before a grid has to scroll.
+  const floor = Math.min(26, Math.max(18, widest + 6));
   const size = Math.max(
-    26,
+    floor,
     Math.min(
       options.size ?? Math.max(rows.length <= 2 && count <= 8 && W > 500 ? 60 : 44, widest + 16),
       (W - side - 2) / count,
@@ -53,7 +55,7 @@ function cells(options, width) {
   const sum = wide.reduce((a, b) => a + b, 0);
   const share = wordy ? Math.min((W - side - 2) / sum, 1.3) : 1;
   const starts = [0];
-  for (let c = 0; c < count; c++) starts.push(starts[c] + Math.max(26, wide[c] * share));
+  for (let c = 0; c < count; c++) starts.push(starts[c] + Math.max(floor, wide[c] * share));
   const wideOf = (c) => starts[c + 1] - starts[c];
   const tall = Math.min(rows.length > 8 ? 30 : rows.length > 6 ? 36 : wordy ? 34 : 44, Math.max(28, size));
   const top = colLabels || index ? 22 : 2;

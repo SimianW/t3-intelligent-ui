@@ -686,6 +686,19 @@ const {
       }
     }
 
+    // A key whose color is not on screen at this step steps back, and returns when the color does.
+    function dimAbsent() {
+      const keys = [...output.querySelectorAll(".legend > span")];
+      if (keys.length < 3) return;
+      const rest = output.cloneNode(true);
+      rest.querySelectorAll(".legend").forEach((node) => node.remove());
+      const drawn = rest.innerHTML;
+      for (const key of keys) {
+        const paint = key.querySelector("circle, path")?.getAttribute("fill");
+        if (/^var\(--c\d\)$/.test(paint ?? "") && !drawn.includes(paint)) key.classList.add("absent");
+      }
+    }
+
     function mergeNames() {
       // "Split tax" on the curve and "Split tax: only the part above" in a legend are one entry.
       const drawn = [...output.querySelectorAll(".plot-names > span")];
@@ -914,6 +927,7 @@ const {
         if (have && need > have && have / need > 0.8) block.style.fontSize = `${Math.floor((120 * have) / need) / 10}px`;
       }
       for (const run of mounted) run();
+      dimAbsent();
       if (focused >= 0)
         output
           .querySelectorAll("[tabindex],button")

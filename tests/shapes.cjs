@@ -480,6 +480,15 @@ const cases = {
     assert(pieces.some((p) => p.includes("1,410 元")), pieces.join("|"));
     assert(pieces.some((p) => p.startsWith("内存")), pieces.join("|"));
   },
+  async "a key steps back while its color is not on screen"(open) {
+    const page = await open(
+      `show({n:range("n",0,1,1,0)},({n},w)=>[cells({values:[1,2,3],marks:n?[[0,1],[1,2],[2,5]]:[[0,1],[1,2]]},w),legend([["one",1],["two",2],["five",5]])])`,
+    );
+    const absent = () => page.locator(".legend .absent").allTextContents();
+    assert.deepEqual(await absent(), ["five"]);
+    await page.getByRole("slider").press("End");
+    assert.deepEqual(await absent(), []);
+  },
 };
 
 async function sheet(browser) {

@@ -502,6 +502,10 @@ button:focus-visible,
   min-width: 0;
 }
 
+.legend .absent {
+  opacity: 0.45;
+}
+
 .legend svg {
   flex: none;
 }
