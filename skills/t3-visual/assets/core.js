@@ -740,6 +740,24 @@ const {
       first.classList.add("lead");
       if (!second?.matches?.(".stats") || width < 560 || second.childElementCount > 3)
         return [first, ...beside(items.slice(1))];
+      // Numbers with short names sit beside the conclusion. Longer names would wrap and lose their line,
+      // so they get a row of their own.
+      const room = [...second.children].reduce(
+        (sum, cell) =>
+          sum +
+          22 +
+          Math.max(
+            kit.textWidth(cell.firstChild.textContent, "13px system-ui"),
+            kit.textWidth(cell.lastChild.textContent, "600 20px system-ui"),
+          ),
+        0,
+      );
+      const long = held.get("strip") || room > width * 0.46;
+      if (long) held.set("strip", true);
+      if (long && !second.querySelector(".matrix")) {
+        second.classList.add("strip");
+        return [first, second, ...beside(rest)];
+      }
       return [el("div", { className: "headline" }, first, second), ...beside(rest)];
     }
 

@@ -15,40 +15,15 @@ Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html
 
 Preview only `check.html`, at width 1120. On top is the figure at its real size, with empty areas and the end of the screen marked in dashes, and below are its states at phone width. The console gives the size and place of every block, then `FIX` lines. Look at the whole as a picture first: does the eye land on the main drawing, are the blocks in balance, is nothing tiny, lost or cut? Rearrange until the `FIX` lines are gone or you can say why the space is right. Then read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the caption of every step of every option. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild and look again, at most twice. Only then `html_render` the final `view.html`, once, with a title and the height the console gives. A rendered figure cannot be taken back. If building keeps failing, answer in text.
 
-A whole view, for "why is my redo gone after I type?":
-
 ```js
-const SOURCE = `function type(ch) {
-  undo.push(text); text += ch
-  redo.length = 0
-}
-function back() { redo.push(text); text = undo.pop() }
-function again() { undo.push(text); text = redo.pop() }`
-function run(keys, keep) {
-  let text = "", undo = [], redo = []
-  const frames = [], save = (say, lines) => frames.push({ say, lines, text, undo: [...undo], redo: [...redo] })
-  save("Nothing typed yet.", [])
-  for (const key of keys) {
-    const lost = redo.at(-1)
-    if (key === "back") { redo.push(text); text = undo.pop(); save(`Undo: "${redo.at(-1)}" waits in redo.`, [5]) }
-    else if (key === "again") {
-      if (!redo.length) { save("**Redo has nothing to bring back.**", [6]); continue }
-      undo.push(text); text = redo.pop(); save(keep ? `**Redo jumps to "${text}", and the x is gone.**` : `Redo brings back "${text}".`, [6])
-    } else {
-      undo.push(text); text += key; if (!keep) redo = []
-      save(lost && !keep ? `**Typing "${key}" threw "${lost}" away.** It no longer follows from "${text}".` : `Typed "${key}".`, keep ? [2] : [2, 3])
-    }
-  }
-  return frames
-}
-const keys = ["a", "b", "back", "x", "again"], runs = [run(keys, false), run(keys, true)]
-show({ i: choice("Typing", ["clears redo", "leaves redo"], 0, { s: [4, 5] }), s: steps(({ i }) => runs[i], 4, "keys pressed") },
+const runs = [run(true), run(false)] // the real algorithm, one saved state per step
+show({ i: choice("Order", ["Yours", "The book's"], 0, { s: [3, 5] }), s: steps(({ i }) => runs[i], 3) },
   ({ i, s }, w) => [
-    note(s.say),
-    stats([["Text", s.text || "empty"]]),
+    note(`**${s.what}**`),
+    stats([["Compared", s.count]]),
     panels(w,
-      ["What runs", () => [code(i ? SOURCE.replace("redo.length = 0", "") : SOURCE, s.lines)]],
-      ["The two stacks, newest first", w => [lanes({ rows: [["Undo", s.undo.toReversed().map(t => t || "empty"), 1], ["Redo", s.redo.toReversed(), 2]] }, w)]]),
+      ["Code", () => [code(SOURCE, [s.line])]],
+      ["The list now", w => [cells({ values: s.list, at: { i: s.at } }, w), lanes({ rows: [["Waiting", s.queue]] }, w)]]),
   ])
 ```
 
