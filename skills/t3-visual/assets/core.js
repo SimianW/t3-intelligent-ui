@@ -89,6 +89,7 @@ const {
     const input = el("input", { type: "range", id });
     Object.assign(input, { min, max, step, value: initial });
     const output = el("output", { htmlFor: id });
+    const track = rail(input);
     const nudge = (name, path, by) => {
       const button = el("button", { type: "button" }, icon(path));
       button.setAttribute("aria-label", `${name}: ${label}`);
@@ -98,17 +99,14 @@ const {
       });
       return button;
     };
-    const less = nudge("Less", "M10 3v10L4 8z", -1);
-    const more = nudge("More", "M6 3v10l6-5z", 1);
+    const less = nudge("Less", "M4 7.25h8v1.5H4z", -1);
+    const more = nudge("More", "M7.25 4h1.5v3.25H12v1.5H8.75V12h-1.5V8.75H4v-1.5h3.25z", 1);
     const sync = () => {
       const value = input.valueAsNumber;
       output.value = value.toFixed(digits);
       less.disabled = value <= min;
       more.disabled = value + step > max + step / 1e6;
-      input.style.setProperty(
-        "--filled",
-        `${((value - min) / (max - min)) * 100}%`,
-      );
+      track.fill((value - min) / (max - min));
     };
     input.addEventListener("input", sync);
     sync();
@@ -117,8 +115,8 @@ const {
         "div",
         { className: "control range" },
         el("label", { htmlFor: id }, String(label)),
-        output,
-        el("div", {}, less, input, more),
+        track.node,
+        el("div", { className: "nudge" }, less, output, more),
       ),
       () => input.valueAsNumber,
       (value) => {
@@ -126,6 +124,24 @@ const {
         sync();
       },
     );
+  }
+
+  // A slider drawn as a line with a knob. Dots mark the stops while there are few enough to aim at.
+  function rail(input) {
+    const node = el("span", { className: "rail" }, input);
+    return {
+      node,
+      fill: (part) => node.style.setProperty("--at", part),
+      stops(count) {
+        node.querySelectorAll("i").forEach((dot) => dot.remove());
+        if (count < 2 || count > 24) return;
+        for (let i = 0; i <= count; i++) {
+          const dot = el("i");
+          dot.style.setProperty("--stop", i / count);
+          input.before(dot);
+        }
+      },
+    };
   }
 
   function choice(label, options, initial = 0, land = {}) {
@@ -192,6 +208,7 @@ const {
     Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: start });
     input.setAttribute("aria-label", label || "Step");
     const output = el("output", {});
+    const track = rail(input);
     let timer = 0;
     const button = (name, path, run) => {
       const node = el("button", { type: "button" }, icon(path));
@@ -209,11 +226,11 @@ const {
       play.replaceChildren(icon("M4 2.5v11l9-5.5z"));
       play.setAttribute("aria-label", "Play");
     };
-    const back = button("Previous step", "M12 3v10L6 8zM3 3h2v10H3z", () => {
+    const back = button("Previous step", "M12 3.5v9L5.5 8zM3.5 3.5H5v9H3.5z", () => {
       stop();
       go(input.valueAsNumber - 1);
     });
-    const next = button("Next step", "M4 3v10l6-5zM11 3h2v10h-2z", () => {
+    const next = button("Next step", "M4 3.5v9L10.5 8zM11 3.5h1.5v9H11z", () => {
       stop();
       go(input.valueAsNumber + 1);
     });
@@ -231,7 +248,8 @@ const {
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
       output.value = `${index} / ${last}`;
-      input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
+      track.fill(index / (last || 1));
+      if (track.count !== last) track.stops((track.count = last));
       back.disabled = index === 0;
       next.disabled = index === last;
     };
@@ -243,7 +261,9 @@ const {
         "div",
         { className: "control steps" },
         ...(label ? [el("span", {}, String(label))] : []),
-        el("div", {}, back, play, next, input, output),
+        el("div", { className: "player" }, back, play, next),
+        track.node,
+        output,
       ),
       () => list[Math.min(last, input.valueAsNumber)],
       (value) => {
