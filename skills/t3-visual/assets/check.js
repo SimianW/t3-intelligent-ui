@@ -167,8 +167,22 @@ twice(() => {
     sheet.id = "sheet";
     const outputs = () => [...app.querySelectorAll(".view")].map((v) => v.innerHTML).join("");
     const figures = new Map();
+    const keys = new Map();
+    // A key whose color is drawn nowhere sends the reader looking for something that is not there.
+    const matchKeys = () => {
+      const all = [...app.querySelectorAll(".view .legend > span")].map((key) => [
+        key.textContent.trim(),
+        key.querySelector("circle, path")?.getAttribute("fill") || key.querySelector("path")?.getAttribute("stroke") || "",
+      ]);
+      if (!all.some(([name]) => !keys.get(name))) return;
+      const rest = app.querySelector(".view").cloneNode(true);
+      rest.querySelectorAll(".legend").forEach((node) => node.remove());
+      const drawn = rest.innerHTML;
+      for (const [name, paint] of all) if (!keys.get(name)) keys.set(name, !/^var\(--c\d\)$/.test(paint) || drawn.includes(paint));
+    };
     const fire = (input) => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
+      matchKeys();
       for (const cell of app.querySelectorAll(".view .stats > div")) {
         const label = cell.firstChild.textContent;
         if (!figures.has(label)) figures.set(label, new Set());
@@ -288,6 +302,9 @@ twice(() => {
           snap(`${name(slider)} ${slider.value}`);
       }
     }
+    matchKeys();
+    for (const [name, drawn] of keys)
+      if (!drawn) problems.push(`legend "${name}": nothing in the figure has its color. Give both the same color number`);
     if (sliders.length + groups.length)
       for (const [label, values] of figures)
         if (values.size === 1)

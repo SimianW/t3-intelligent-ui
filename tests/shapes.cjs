@@ -663,6 +663,14 @@ async function sheet(browser) {
   await crowded.locator("#sheet").waitFor();
   assert(lines.some((line) => /the lower \d+ of panel "Code" is blank/.test(line)), lines.join());
   lines.length = 0;
+  const wrong = build(
+    `show({n:range("n",0,2)},({n},w)=>[note("n is "+n),cells({values:[1,2,3],marks:[[n,2]]},w),legend([["here",2],["not drawn",4]])])`,
+  );
+  await crowded.goto(wrong.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => line.includes('legend "not drawn": nothing')), lines.join());
+  assert(!lines.some((line) => line.includes('legend "here"')), lines.join());
+  lines.length = 0;
   const heavy = build(
     `show(Object.fromEntries([1,2,3].map((n)=>["c"+n,choice("Which case "+n,["the first long option","the second long option","the third one"])])),(v,w)=>[note(JSON.stringify(v)),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`,
   );

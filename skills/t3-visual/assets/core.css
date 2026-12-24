@@ -173,6 +173,7 @@ body {
   background: none;
   color: var(--dim);
   font: 11px/14px system-ui, sans-serif;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   transform: translateX(calc(-50% + var(--shift, 0px)));
   cursor: pointer;
