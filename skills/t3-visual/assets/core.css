@@ -456,6 +456,11 @@ button:focus-visible,
   font-size: 13px;
 }
 
+.lanes.stacked > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
 .lanes ol {
   display: flex;
   flex-wrap: wrap;

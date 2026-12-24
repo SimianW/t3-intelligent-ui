@@ -787,8 +787,13 @@ const {
     function sink(items) {
       const out = [...items];
       const drawing = (node) => node.matches?.("svg, .stack, .panels, .split, .scroll, .plot, .lanes");
-      // A phone shows one drawing at a time, and a key for several drawings belongs above them all.
-      if (width < 560 || out.filter(drawing).length > 1) return out;
+      if (width < 560) {
+        // A phone shows one drawing at a time, so its key comes before it.
+        for (let i = 1; i < out.length; i++)
+          if (out[i].matches?.(".legend") && drawing(out[i - 1])) [out[i - 1], out[i]] = [out[i], out[i - 1]];
+        return out;
+      }
+      if (out.filter(drawing).length > 1) return out;
       for (let i = 0; i < out.length - 1; i++)
         if (out[i].matches?.(".legend") && out[i + 1].matches?.("svg, .stack, .panels, .split, .scroll")) {
           [out[i], out[i + 1]] = [out[i + 1], out[i]];

@@ -1,4 +1,4 @@
-function lanes(options) {
+function lanes(options, width) {
   const { el, color } = kit;
   const { rows, empty = "–" } = options;
   if (!Array.isArray(rows) || !rows.length)
@@ -7,6 +7,11 @@ function lanes(options) {
   root.setAttribute("role", "group");
   const widest = Math.max(...rows.map(([name]) => kit.textWidth(name, "13px system-ui, sans-serif")));
   root.style.setProperty("--name", `${Math.ceil(widest) + 4}px`);
+  const crowded = rows.some(([, items]) => {
+    const need = (items ?? []).reduce((sum, item) => sum + kit.textWidth([item].flat()[0], "600 13px system-ui") + 30, 0);
+    return need > (width || Infinity) - widest - 40;
+  });
+  if (width < 480 && crowded) root.classList.add("stacked");
   if (options.aria) root.setAttribute("aria-label", options.aria);
   for (const [name, items, paint] of rows) {
     if (!Array.isArray(items))
