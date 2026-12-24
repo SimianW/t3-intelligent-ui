@@ -352,6 +352,7 @@ function network(options, width) {
     "font-family": "system-ui, sans-serif",
   });
   chart.style.display = "block";
+  chart.dataset.graph = "";
   chart.style.margin = "0 auto";
   const quiet = "color-mix(in srgb, var(--ink) 55%, var(--paper))";
   for (const { points, paint, dash } of [...edges].sort((a, b) => Boolean(a.paint) - Boolean(b.paint))) {

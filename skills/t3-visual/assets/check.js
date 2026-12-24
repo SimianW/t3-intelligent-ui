@@ -118,6 +118,8 @@ function survey(app) {
   const blank = [...(view?.querySelectorAll("svg[data-blank]") ?? [])].filter((grid) => grid.dataset.blank > 0.5);
   if (blank.length && app.querySelector(".steps"))
     advice.push(`${Math.round(Math.max(...blank.map((grid) => grid.dataset.blank)) * 100)}% of a grid is blank when the figure opens. Start on a later step, where the difference shows.`);
+  if (panel?.offsetHeight > 104)
+    advice.push(`controls take ${panel.offsetHeight} of the height. Keep them to two rows: drop the control that proves least, or make it an option of another.`);
   const small = [...sizes].filter(([size]) => size < 11);
   if (small.length) advice.push(`text of ${small.map(([size, words]) => `${size}px "${words}"`).join(", ")} is too small to read.`);
 

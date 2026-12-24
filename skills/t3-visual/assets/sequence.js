@@ -158,7 +158,7 @@ function sequence(options, width) {
     const ahead = i >= now;
     const newest = i === now - 1;
     const ink = paint ?? "color-mix(in srgb, var(--ink) 70%, var(--paper))";
-    const group = svg("g", ahead ? { opacity: 0.22, "aria-hidden": "true" } : {});
+    const group = svg("g", ahead ? { opacity: 0.4, "aria-hidden": "true" } : {});
     group.append(
       write(String(i + 1), 8, a === b ? row.y + row.h / 2 : row.y, {
         "font-size": 12,

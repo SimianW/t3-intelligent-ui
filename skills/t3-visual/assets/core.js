@@ -583,14 +583,18 @@ const {
               total +
               [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0) +
               [...panel.querySelectorAll(".code")].reduce(
-                (t, block) => t + (codeWidth(block) > block.clientWidth ? 15 + codeWidth(block) - block.clientWidth : 0),
+                (t, block) => {
+                  const over = codeWidth(block) - block.clientWidth;
+                  // Code a little too wide is set slightly smaller, which costs less than a small drawing.
+                  return t + (over <= 0 ? 0 : block.clientWidth / codeWidth(block) > 0.88 ? 6 : 15 + over);
+                },
                 0,
               ),
             0,
           );
-          // A chart can always shrink, so the lowest layout would squeeze it. It carries the point, so it keeps its half.
+          // A chart or a graph can always shrink, so the lowest layout would squeeze it. It carries the point, so it keeps its half.
           const pinched = drawn.reduce(
-            (sum, panel, i) => sum + (panel.querySelector(".plot") ? Math.max(0, 1 / count - widths[i] / room) * 600 : 0),
+            (sum, panel, i) => sum + (panel.querySelector(".plot, [data-graph]") ? Math.max(0, 1 / count - widths[i] / room) * 600 : 0),
             0,
           );
           const price =

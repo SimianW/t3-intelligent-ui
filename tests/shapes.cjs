@@ -569,6 +569,13 @@ const cases = {
     assert.deepEqual(await page.locator(".stats dd").allTextContents(), ["268,435,456", "2026", "3.142"]);
     assert.equal(await page.locator(".bar-name b").textContent(), "536,870,911");
   },
+  async "a graph keeps its half beside code"(open) {
+    const page = await open(
+      `show({},(v,w)=>panels(w,["Graph",w=>[network({nodes:[["a","A"],["b","B"],["c","C"],["d","D"]],edges:[["a","b","2"],["b","c","1"],["a","d","5"],["d","b","-4"]],place:{a:[0,0],b:[1,0],c:[2,0],d:[1,1]}},w)]],["Code",w=>[code("while heap:\\n    d, u = heappop(heap)\\n    if u in done: continue\\n    done.add(u)\\n    for v, w in graph[u]:\\n        heappush(heap, (dist[v], v))",[2])]]))`,
+    );
+    const [graph, whole] = await page.locator(".panel").first().evaluate((n) => [n.offsetWidth, n.parentNode.offsetWidth]);
+    if (page.viewportSize().width > 480) assert(graph / whole > 0.46, `${graph} of ${whole}`);
+  },
 };
 
 async function sheet(browser) {
@@ -605,6 +612,13 @@ async function sheet(browser) {
   await crowded.locator("#sheet").waitFor();
   assert(lines.some((line) => line.includes('"stuck" is always 1 of 5')), lines.join());
   assert(!lines.some((line) => line.includes('"twice" is always')), lines.join());
+  lines.length = 0;
+  const heavy = build(
+    `show(Object.fromEntries([1,2,3].map((n)=>["c"+n,choice("Which case "+n,["the first long option","the second long option","the third one"])])),(v,w)=>[note(JSON.stringify(v)),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`,
+  );
+  await crowded.goto(heavy.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => /controls take \d+ of the height/.test(line)), lines.join());
   await crowded.close();
   console.log("the check sheet measures height and empty space");
 }
