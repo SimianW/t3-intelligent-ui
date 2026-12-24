@@ -418,6 +418,20 @@ const {
     };
   }
 
+  // A plain wrapper around several items would keep their rows from lining up.
+  function parts(view) {
+    const items = [view].flat(Infinity).filter((item) => item != null && item !== false);
+    const [only] = items;
+    const plain =
+      items.length === 1 &&
+      only.tagName === "DIV" &&
+      !only.className &&
+      !only.getAttribute("style") &&
+      only.childElementCount > 1 &&
+      only.childElementCount === only.childNodes.length;
+    return plain ? [...only.children] : items;
+  }
+
   // Two views side by side when they fit, stacked when they do not.
   function split(width, left, right, share = 0.5, side = width >= 560) {
     const gap = side && width < 560 ? 12 : 24;
@@ -427,8 +441,8 @@ const {
     const node = el(
       "div",
       { className: "split" },
-      el("div", {}, ...[left(a)].flat(Infinity)),
-      el("div", {}, ...[right(b)].flat(Infinity)),
+      el("div", {}, ...parts(left(a))),
+      el("div", {}, ...parts(right(b))),
     );
     // Code that would wrap in its column goes above or below instead.
     if (

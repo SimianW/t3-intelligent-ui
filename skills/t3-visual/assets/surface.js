@@ -69,11 +69,19 @@ function surface(options, width) {
           away * Math.cos(view.tilt) - pz * Math.sin(view.tilt),
         ];
       };
-      const all = paths.flatMap((path) => path.points);
-      const some = all.filter((_, i) => i % Math.ceil(all.length / 40) === 0);
+      // Each stretch of path counts by its share of the length.
+      const some = paths.flatMap(({ points }) => {
+        const whole = points
+          .slice(1)
+          .map(([u, v], i) => Math.hypot(u - points[i][0], v - points[i][1]));
+        const total = whole.reduce((sum, n) => sum + n, 0) || 1;
+        return whole.map((n, i) => [...points[i + 1], n / total / paths.length]);
+      });
       let best = -1;
-      // x always runs to the right, as on the map beside it.
-      for (const turn of [-0.6, 0.6, -0.25, 0.25, -1, 1]) {
+      // Prefer x to the right, as on the map beside it, unless that hides much
+      // more of a path.
+      for (const turn of [-0.6, 0.6, -1, 1, 2.5, -2.5]) {
+        const need = Math.abs(turn) > 1.5 ? 0.2 : 0.08;
         const nearest = new Map();
         const cell = (u, v) => `${Math.round(u * 24)},${Math.round(v * 24)}`;
         for (let i = 0; i <= N; i++)
@@ -87,11 +95,11 @@ function surface(options, width) {
             const key = cell(u, v);
             nearest.set(key, Math.min(nearest.get(key) ?? Infinity, depth));
           }
-        const seen = some.filter(([a, b]) => {
+        const seen = some.reduce((sum, [a, b, share]) => {
           const [u, v, depth] = place(turn, a, b, f(a, b));
-          return depth <= (nearest.get(cell(u, v)) ?? Infinity) + 0.12;
-        }).length;
-        if (seen > best + some.length * 0.08) {
+          return depth <= (nearest.get(cell(u, v)) ?? Infinity) + 0.05 ? sum + share : sum;
+        }, 0);
+        if (seen > best + need) {
           best = seen;
           view.turn = turn;
         }
