@@ -576,6 +576,12 @@ const cases = {
     const [graph, whole] = await page.locator(".panel").first().evaluate((n) => [n.offsetWidth, n.parentNode.offsetWidth]);
     if (page.viewportSize().width > 480) assert(graph / whole > 0.46, `${graph} of ${whole}`);
   },
+  async "two crowds with equal counts both keep their key"(open) {
+    const page = await open(
+      `show({},(v,w)=>panels(w,["You think",w=>[crowd({groups:[["ill",50,2],["well",50,1]]},w)]],["In fact",w=>[crowd({groups:[["ill",50,2],["well",50,1]]},w)]]))`,
+    );
+    assert.equal(await page.locator(".legend > span").count(), 4);
+  },
 };
 
 async function sheet(browser) {

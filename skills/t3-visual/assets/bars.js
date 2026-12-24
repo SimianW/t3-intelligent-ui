@@ -103,16 +103,14 @@ function crowd(options, width) {
     }
     root.append(svg("path", { d, fill: paint ?? grey }));
   }
-  return el(
-    "div",
-    { className: "stack" },
-    kit.legend(
-      groups.map((g) => ({
-        label: `${g.label}  ${number(g.count)}`,
-        color: g.paint ?? grey,
-        dot: true,
-      })),
-    ),
-    root,
+  const key = kit.legend(
+    groups.map((g) => ({
+      label: `${g.label}  ${number(g.count)}`,
+      color: g.paint ?? grey,
+      dot: true,
+    })),
   );
+  // It holds the counts, so it stays even when a neighbor happens to have the same ones.
+  key.classList.add("counts");
+  return el("div", { className: "stack" }, key, root);
 }

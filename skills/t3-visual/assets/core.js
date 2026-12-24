@@ -738,7 +738,7 @@ const {
       const named = new Set(
         [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
       );
-      for (const legend of output.querySelectorAll(".legend")) {
+      for (const legend of output.querySelectorAll(".legend:not(.counts)")) {
         for (const key of [...legend.children]) {
           if (named.has(key.textContent)) key.remove();
           named.add(key.textContent);
