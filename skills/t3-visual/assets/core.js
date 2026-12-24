@@ -64,9 +64,22 @@ const {
     const input = el("input", { type: "range", id });
     Object.assign(input, { min, max, step, value: initial });
     const output = el("output", { htmlFor: id });
+    const nudge = (name, path, by) => {
+      const button = el("button", { type: "button" }, icon(path));
+      button.setAttribute("aria-label", `${name}: ${label}`);
+      button.addEventListener("click", () => {
+        by < 0 ? input.stepDown() : input.stepUp();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      return button;
+    };
+    const less = nudge("Less", "M10 3v10L4 8z", -1);
+    const more = nudge("More", "M6 3v10l6-5z", 1);
     const sync = () => {
       const value = input.valueAsNumber;
       output.value = value.toFixed(digits);
+      less.disabled = value <= min;
+      more.disabled = value + step > max + step / 1e6;
       input.style.setProperty(
         "--filled",
         `${((value - min) / (max - min)) * 100}%`,
@@ -77,10 +90,10 @@ const {
     return control(
       el(
         "div",
-        { className: "control" },
+        { className: "control range" },
         el("label", { htmlFor: id }, String(label)),
         output,
-        input,
+        el("div", {}, less, input, more),
       ),
       () => input.valueAsNumber,
     );
@@ -340,6 +353,36 @@ const {
       }
     }
 
+    // Text after a narrow figure fills the space to its right.
+    function beside(items) {
+      if (width < 560) return items;
+      const out = [];
+      for (let i = 0; i < items.length; i++) {
+        const drawn = Number(items[i].getAttribute?.("width"));
+        const text = [];
+        while (
+          drawn &&
+          drawn < width * 0.55 &&
+          items[i + 1]?.matches?.(".note, .stats, .legend, .code")
+        )
+          text.push(items[++i]);
+        const figure = text.length ? items[i - text.length] : items[i];
+        if (!text.length) out.push(figure);
+        else {
+          figure.style.margin = "0";
+          out.push(
+            el(
+              "div",
+              { className: "beside" },
+              figure,
+              el("div", {}, ...text),
+            ),
+          );
+        }
+      }
+      return out;
+    }
+
     function render() {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
@@ -362,7 +405,9 @@ const {
           )
         : -1;
       output.replaceChildren(
-        ...items.map((item) => (typeof item === "string" ? note(item) : item)),
+        ...beside(
+          items.map((item) => (typeof item === "string" ? note(item) : item)),
+        ),
       );
       for (const run of mounted) run();
       if (held >= 0)
