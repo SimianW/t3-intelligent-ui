@@ -480,7 +480,7 @@ async function sheet(browser) {
   await crowded.locator(".hole").first().waitFor();
   assert(lines.some((line) => /^LAYOUT at 728: \d+ tall, \d+% filled/.test(line)));
   const fixes = lines.filter((line) => line.startsWith("FIX")).join();
-  assert(/screens\. Aim for one/.test(fixes) && /empty \d+x\d+/.test(fixes), fixes);
+  assert(/screens\. Aim for one/.test(fixes) && /of 728 across/.test(fixes), fixes);
   lines.length = 0;
   const good = build(`show({},(v,w)=>[note("Lead"),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`);
   await crowded.goto(good.replace("view.html", "check.html"));

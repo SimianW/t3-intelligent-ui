@@ -101,6 +101,19 @@ function survey(app) {
     });
     advice.push(`empty ${hole.w}x${hole.h} at ${hole.x},${hole.y}${near ? ` in the row of ${nameOf(near)}` : ""}. Move a block there, or let its neighbor grow.`);
   }
+  // A centered drawing splits its spare room in two, so no single gap looks large. Judge the row as a whole.
+  const lonely = [...(view?.children ?? [])].filter((node) => {
+    const box = node.getBoundingClientRect();
+    return node.matches("svg") && box.height > 90 && box.width < WIDE * 0.62;
+  });
+  for (const node of lonely) {
+    const [l, t, r, b] = place(node.getBoundingClientRect()).map(Math.round);
+    advice.push(`${nameOf(node)} uses ${r - l} of ${WIDE} across for ${b - t} of height. Put it beside another block in panels.`);
+    if (!holes.some((hole) => hole.y < b && hole.y + hole.h > t)) {
+      if (l > 60) holes.push({ x: 0, y: t, w: l - 12, h: b - t });
+      if (WIDE - r > 60) holes.push({ x: r + 12, y: t, w: WIDE - r - 12, h: b - t });
+    }
+  }
   const small = [...sizes].filter(([size]) => size < 11);
   if (small.length) advice.push(`text of ${small.map(([size, words]) => `${size}px "${words}"`).join(", ")} is too small to read.`);
 
