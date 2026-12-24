@@ -205,7 +205,6 @@ const cases = {
     );
     const handle = page.locator("[data-grab]");
     const box = await handle.boundingBox();
-    // Aim at the crossing of the printed −1 on each axis.
     const marks = await page.locator("svg[role=img] text", { hasText: /^−1$/ }).all();
     const [p, q] = await Promise.all(marks.map((m) => m.boundingBox()));
     const [across, up] = p.y > q.y ? [p, q] : [q, p];

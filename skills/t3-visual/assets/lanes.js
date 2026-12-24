@@ -1,4 +1,3 @@
-// Waiting lines: queues, stacks and buffers, with the next item first.
 function lanes(options) {
   const { el, color } = kit;
   const { rows, empty = "–" } = options;

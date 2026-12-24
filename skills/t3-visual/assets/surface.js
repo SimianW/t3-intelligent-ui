@@ -1,4 +1,3 @@
-// A surface z = f(x, y) to turn by hand, next to its contour map.
 function surface(options, width) {
   const { el, svg, color, number } = kit;
   const { f } = options;
@@ -19,12 +18,10 @@ function surface(options, width) {
   if (z[0] === z[1]) z[1] = z[0] + 1;
   const camera = kit.keep({ turn: options.turn ?? -0.6, tilt: options.tilt ?? 0.55 });
   const view = camera.value;
-  // Teal is low and violet is high, which leaves colors 1 and 2 to the paths.
   const mix = (t) =>
     t < 0.5
       ? `color-mix(in oklab, var(--c6) ${Math.round((1 - 2 * t) * 80 + 4)}%, var(--paper))`
       : `color-mix(in oklab, var(--c4) ${Math.round((2 * t - 1) * 80 + 4)}%, var(--paper))`;
-  // Across zero, the paper color marks zero and both sides share one scale.
   const reach = Math.max(-z[0], z[1]);
   const tint = (value) =>
     mix(
@@ -63,7 +60,6 @@ function surface(options, width) {
     root.style.display = "block";
     const size = Math.min(W / 1.6, H / 1.45);
 
-    // Without a chosen angle, start where the surface hides least of the paths.
     if (options.turn == null && !view.set && paths.length) {
       const place = (turn, a, b, c) => {
         const px = (a - x[0]) / (x[1] - x[0]) - 0.5;
@@ -77,7 +73,6 @@ function surface(options, width) {
           away * Math.cos(view.tilt) - pz * Math.sin(view.tilt),
         ];
       };
-      // Each stretch of path counts by its share of the length.
       const some = paths.flatMap(({ points }) => {
         const whole = points
           .slice(1)
@@ -86,8 +81,6 @@ function surface(options, width) {
         return whole.map((n, i) => [...points[i + 1], n / total / paths.length]);
       });
       let best = -1;
-      // Prefer x to the right, as on the map beside it, unless that hides much
-      // more of a path.
       for (const turn of [-0.6, 0.6, -1, 1, 2.5, -2.5]) {
         const need = Math.abs(turn) > 1.5 ? 0.2 : 0.08;
         const nearest = new Map();
@@ -158,7 +151,7 @@ function surface(options, width) {
         for (let k = 1; k < points.length; k++) {
           const [a, b] = [points[k - 1], points[k]].map(([u, v]) => spot(u, v, f(u, v)));
           parts.push([
-            Math.min(a[2], b[2]) - lift * (2 + n), // later paths lie on top
+            Math.min(a[2], b[2]) - lift * (2 + n),
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,
@@ -167,7 +160,6 @@ function surface(options, width) {
             }),
           ]);
         }
-      // Hidden stretches of a path stay faintly visible.
       const ghosts = paths.map(({ points, paint }) =>
         svg("path", {
           d: points.map(([a, b], k) => (k ? "L" : "M") + spot(a, b, f(a, b)).slice(0, 2).join(" ")).join(""),
@@ -188,7 +180,6 @@ function surface(options, width) {
         names.push({ x: p[0], y: p[1], text: label && String(label) });
       }
       parts.sort((p, q) => q[0] - p[0]);
-      // Axes run along the two edges nearest the reader.
       const corner = [
         [x[0], y[0]],
         [x[1], y[0]],
@@ -310,7 +301,6 @@ function surface(options, width) {
           for (let k = 0; k < 4; k++) {
             const m = (k + 1) % 4;
             if (v[k] < 0 === v[m] < 0) continue;
-            // Halve the edge until the crossing is exact enough to look smooth.
             const [from, to] = [c[k], c[m]];
             const point = (t) => [
               from[0] + (to[0] - from[0]) * t,
@@ -325,7 +315,6 @@ function surface(options, width) {
             const [a, b] = point((lo + hi) / 2);
             cuts.push([pad.l + a * cw, pad.t + h - b * ch]);
           }
-          // Where four lines meet, the middle says which corners belong together.
           if (cuts.length === 4 && at(i + 0.5, j + 0.5) < 0 !== v[0] < 0)
             cuts.push(cuts.shift());
           for (let k = 0; k + 1 < cuts.length; k += 2)

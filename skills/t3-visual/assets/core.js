@@ -28,8 +28,7 @@ const {
     return node;
   }
 
-  // Chinese prose takes full-width punctuation. Code spans keep theirs.
-  function punctuate(text) {
+  function widenChineseMarks(text) {
     const wide = { ",": "，", ":": "：", ";": "；", "?": "？", "!": "！" };
     const han = "[\\u3400-\\u9fff」』）]";
     const after = new RegExp(`(${han}\\**) ?([,:;?!])(\\**) ?`, "g");
@@ -46,9 +45,8 @@ const {
       .join("");
   }
 
-  // Inline emphasis for prose: **bold** and `code`, which may sit inside bold.
   function rich(text) {
-    return emphasis(punctuate(String(text)));
+    return emphasis(widenChineseMarks(String(text)));
   }
 
   function emphasis(text) {
@@ -129,8 +127,6 @@ const {
     );
   }
 
-  // `land` names other controls and the value each option moves them to, as in
-  // { step: [3, 8] }.
   function choice(label, options, initial = 0, land = {}) {
     if (!Array.isArray(options) || !options.length)
       throw new TypeError(`choice("${label}") needs an array of options`);
@@ -150,7 +146,6 @@ const {
       ),
     );
     group.setAttribute("aria-labelledby", name);
-    // Options too long for half a row take a whole one.
     const long =
       options.reduce((sum, o) => sum + kit.textWidth(o, "14px system-ui") + 26, 0) > 330;
     const chosen = () => inputs.findIndex((input) => input.checked);
@@ -178,9 +173,6 @@ const {
     return node;
   }
 
-  // Walks through recorded frames. The view receives the current frame, or its
-  // index when only a count is given. A function of the other controls gives
-  // each case its own number of frames.
   function steps(frames, start = 0, label = "") {
     if (typeof start === "string") [start, label] = [0, start];
     const read = (source) => {
@@ -237,7 +229,6 @@ const {
     });
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
-      // Counts from zero, so the number shown is the frame index.
       output.value = `${index} / ${last}`;
       input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
       back.disabled = index === 0;
@@ -274,7 +265,6 @@ const {
     );
   }
 
-  // A draggable position. Pass the value to a component's `drag` list.
   function point(label, x, y, step = 0.1) {
     if (![x, y, step].every(Number.isFinite) || step <= 0)
       throw new RangeError(`point("${label}") needs finite x, y and step > 0`);
@@ -305,8 +295,6 @@ const {
     );
   }
 
-  // Typed input. `parse` turns it into a value or throws an Error that says what
-  // to type instead. The last good value stays in use meanwhile.
   function text(label, initial, parse = (typed) => typed) {
     const id = `control-${++nextId}`;
     const input = el("input", { type: "text", id, value: String(initial) });
@@ -341,7 +329,6 @@ const {
     );
   }
 
-  // The cell last picked in cells({pick}), as [row, column].
   function cell(label, row, column) {
     let value = [row, column];
     const node = el("div", { className: "control" }, el("span", {}, String(label)));
@@ -356,7 +343,6 @@ const {
     );
   }
 
-  // A question to answer before the explanation. Gives the picked index, or -1.
   function ask(question, options, right, why = "") {
     if (!Array.isArray(options) || !(right in options))
       throw new RangeError(
@@ -391,7 +377,6 @@ const {
     return control(node, () => picked);
   }
 
-  // A button that counts its presses, for drawing a fresh random sample.
   function again(label) {
     let count = 0;
     const button = el("button", { type: "button" }, String(label));
@@ -403,7 +388,6 @@ const {
     return control(node, () => count);
   }
 
-  // Hides a control in cases where it has no effect.
   function when(input, applies) {
     if (!controls.has(input) || typeof applies !== "function")
       throw new TypeError("when(control, ({other}) => true or false)");
@@ -411,7 +395,6 @@ const {
     return input;
   }
 
-  // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
   function random(seed = 1) {
     let state = (Math.imul(seed + 1, 0x9e3779b1) ^ 0x5bd1e995) >>> 0;
     return () => {
@@ -422,8 +405,7 @@ const {
     };
   }
 
-  // A plain wrapper around several items would keep their rows from lining up.
-  function parts(view) {
+  function unwrapped(view) {
     const items = [view].flat(Infinity).filter((item) => item != null && item !== false);
     const [only] = items;
     const plain =
@@ -436,9 +418,7 @@ const {
     return plain ? [...only.children] : items;
   }
 
-  // Two views side by side when they fit, stacked when they do not.
-  // Once an option needs full-width code, every option keeps that layout.
-  let wideCode = false;
+  let codeStaysWide = false;
 
   function split(width, left, right, share = 0.5, side = width >= 560) {
     const gap = side && width < 560 ? 12 : 24;
@@ -448,21 +428,19 @@ const {
     const node = el(
       "div",
       { className: "split" },
-      el("div", {}, ...parts(left(a))),
-      el("div", {}, ...parts(right(b))),
+      el("div", {}, ...unwrapped(left(a))),
+      el("div", {}, ...unwrapped(right(b))),
     );
-    // Code that would wrap in its column goes above or below instead.
     if (side && width >= 560) {
       const widths = [a, b].flatMap((room, i) =>
         [...node.children[i].querySelectorAll(".code")].map((c) => codeWidth(c) > room),
       );
-      wideCode ||= widths.includes(true);
-      if (wideCode && widths.length) return split(width, left, right, share, false);
+      codeStaysWide ||= widths.includes(true);
+      if (codeStaysWide && widths.length) return split(width, left, right, share, false);
     }
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
-      // Matching rows line up even when one caption is longer.
       const [one, two] = node.children;
       const rows = one.childElementCount;
       if (rows > 1 && rows === two.childElementCount)
@@ -481,7 +459,6 @@ const {
       ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
     );
 
-  // Two small views to compare, side by side even on a phone.
   function pair(width, left, right) {
     return split(width, left, right, 0.5, true);
   }
@@ -506,7 +483,6 @@ const {
           const value = values[read()];
           if (value != null) write(value);
         });
-        // A preset looks chosen only while its slider still stands on it.
         const slider = inputs[target].node.querySelector("input[type=range]");
         if (slider && new Set(values).size === values.length && !inputs[target].resolve)
           inputs[target].node.addEventListener("input", () =>
@@ -532,17 +508,15 @@ const {
       }
     }
 
-    // Text after a narrow figure fills the space to its right.
     function beside(items) {
       if (width < 560) return items;
       const out = [];
       const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
       for (let i = 0; i < items.length; i++) {
-        // Short code stands beside the figure it drives.
         if (
           items[i].matches?.(".code") &&
           Number.isFinite(span(items[i + 1])) &&
-          !(wideCode ||= codeWidth(items[i]) + span(items[i + 1]) + 28 > width)
+          !(codeStaysWide ||= codeWidth(items[i]) + span(items[i + 1]) + 28 > width)
         ) {
           const [source, drawn] = [items[i], items[i + 1]];
           const keys = [];
@@ -550,7 +524,6 @@ const {
           while (items[i + 1]?.matches?.(".legend")) keys.push(items[++i]);
           drawn.style.margin = "0";
           const row = el("div", { className: "beside" }, source, el("div", {}, drawn, ...keys));
-          // Equal halves keep the code still while the figure changes width.
           const half = (width - 28) / 2;
           row.style.gridTemplateColumns =
             codeWidth(source) <= half && span(drawn) <= half
@@ -569,7 +542,6 @@ const {
           !(items[i + 1].matches(".code") && codeWidth(items[i + 1]) + drawn + 28 > width)
         )
           (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
-        // A note right before another figure is that figure's heading.
         const next = items[i + 1];
         if (next && text.at(-1)?.matches(".note") && items[i] === text.at(-1)) {
           text.pop();
@@ -651,7 +623,7 @@ const {
     function resize() {
       if (output.clientWidth === width) return;
       width = output.clientWidth;
-      wideCode = false;
+      codeStaysWide = false;
       draw();
     }
 
@@ -683,7 +655,6 @@ const {
     );
   }
 
-  // A value may be a matrix, given as rows of entries.
   function matrix(rows) {
     const grid = el(
       "span",
@@ -715,7 +686,6 @@ const {
         ),
       ),
     );
-    // Full rows only: four values stand as four or as two by two, never 3 + 1.
     const count = rows.length;
     list.style.setProperty("--wide", count <= 5 ? count : Math.ceil(count / 2));
     list.style.setProperty("--narrow", count <= 3 ? count : count % 3 ? 2 : 3);
@@ -750,7 +720,6 @@ const {
     );
   }
 
-  // Shared by the drawing components.
   const kit = (() => {
     const FONT = "12px system-ui, sans-serif";
     const pen = document.createElement("canvas").getContext("2d");
@@ -815,8 +784,6 @@ const {
       return value;
     }
 
-    // Puts each label beside its anchor, clear of earlier labels and anchors.
-    // Lines are pixel polylines that labels should not cover.
     function labels(items, [left, top, right, bottom], lines = []) {
       const overlap = (a, b) =>
         Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
@@ -935,7 +902,6 @@ const {
       );
     }
 
-    // State that outlives a redraw, matched by call order within one show().
     function keep(initial) {
       const { slots, draw } = scope;
       const index = scope.next++;

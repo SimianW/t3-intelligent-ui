@@ -1,4 +1,3 @@
-// Arrays, matrices, tables of a dynamic program and heat maps.
 function cells(options, width) {
   const { svg, color, tint, textWidth, number } = kit;
   const flat = options.values;
@@ -35,7 +34,7 @@ function cells(options, width) {
     under.set(col, [...(under.get(col) ?? []), name]);
   }
   const deep = pins.length
-    ? 14 + 15 * Object.keys(options.at).length // room for every name on one cell
+    ? 14 + 15 * Object.keys(options.at).length
     : 0;
   const h = top + tall * rows.length + 2 + deep;
   const root = svg("svg", {

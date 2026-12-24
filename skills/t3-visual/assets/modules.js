@@ -1,4 +1,3 @@
-// A project map. Choosing a file shows what it uses, who uses it and its source.
 function modules(options, width) {
   const { el, svg, color, tint, rich } = kit;
   const W = Math.max(200, Math.floor(width) || 0);
@@ -32,7 +31,6 @@ function modules(options, width) {
     was: options.open ?? null,
     route: options.routes?.length ? 0 : undefined,
   });
-  // A control that names another file wins over the last click.
   if ((options.open ?? null) !== state.value.was)
     state.store({ ...state.value, open: options.open ?? null, was: options.open ?? null, route: undefined });
   const routes = (options.routes ?? []).map(([name, list]) => ({
@@ -71,7 +69,6 @@ function modules(options, width) {
   };
   if (chosen) spread(chosen);
 
-  // Folders stand left to right in the order they call each other.
   const rank = new Map(groups.map((group) => [group.name, 0]));
   for (let pass = 1; pass < groups.length; pass++)
     for (const { from, to } of edges) {
@@ -92,7 +89,6 @@ function modules(options, width) {
       const chip = el(
         "button",
         { type: "button", title: file.about },
-        // The box already names the folder.
         el("span", {}, file.id.replace(`${group.name}/`, "")),
       );
       if (file.about) chip.append(el("small", {}, file.about));

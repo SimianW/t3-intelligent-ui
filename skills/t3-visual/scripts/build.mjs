@@ -81,7 +81,6 @@ try {
     writeFileSync(join(folder, name), html, { mode: 0o600 });
     return join(folder, name);
   };
-  // check.html shows the same view with its controls moved to their ends.
   write("check.html", documentFor(source, true));
   console.log(write("view.html", documentFor(source)));
 } catch (error) {

@@ -1,4 +1,3 @@
-// Search trees, heaps, call trees and other hierarchies.
 function tree(options, width) {
   const { svg, color, tint, textWidth, number } = kit;
   const BIG = "600 14px system-ui, sans-serif";
@@ -46,7 +45,6 @@ function tree(options, width) {
   }
   const root = read(top, null);
 
-  // Each subtree returns its left and right outline by depth.
   const GAP = 12;
   function layout(node) {
     if (!node) return { l: [-9], r: [9] };

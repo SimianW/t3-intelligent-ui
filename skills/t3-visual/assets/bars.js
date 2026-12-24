@@ -1,4 +1,3 @@
-// Horizontal bars for amounts, or for the parts of a whole.
 function bars(options, width) {
   const { el, color, textWidth, number } = kit;
   const { items, unit = "", share } = options;
@@ -53,7 +52,6 @@ function bars(options, width) {
   return root;
 }
 
-// One dot per case, so proportions can be counted.
 function crowd(options, width) {
   const { el, svg, color, number } = kit;
   const groups = (options.groups ?? []).map(([label, count, c]) => {

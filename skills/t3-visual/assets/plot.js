@@ -1,4 +1,3 @@
-// Without a y range, one is fitted to everything drawn inside the x range.
 function fitted(options) {
   const [lo, hi] = options.x ?? [];
   const near = (at) => at >= lo && at <= hi;
@@ -16,7 +15,6 @@ function fitted(options) {
     if (typeof area.base !== "function") exact.push(area.base ?? 0);
     if (typeof area.fn === "number") exact.push(area.fn);
   }
-  // A pole should not flatten the rest of its curve.
   const sorted = curves.filter(Number.isFinite).sort((a, b) => a - b);
   const cut = Math.floor(sorted.length * 0.03);
   const values = [
@@ -29,8 +27,7 @@ function fitted(options) {
   return [low === 0 ? 0 : low - room, high + room];
 }
 
-// A given range still grows to hold every marked point.
-function stretched({ x, y, dots = [] }) {
+function holdingDots({ x, y, dots = [] }) {
   const [low, high] = y;
   const marked = dots
     .filter(([at, value]) => at >= x?.[0] && at <= x[1] && Number.isFinite(value))
@@ -41,7 +38,7 @@ function stretched({ x, y, dots = [] }) {
 }
 
 function plot(given, width) {
-  const options = { ...given, y: given.y ? stretched(given) : fitted(given) };
+  const options = { ...given, y: given.y ? holdingDots(given) : fitted(given) };
   const { lines = [], dots = [], bars = [], areas = [], xLabel, yLabel } = options;
   const FONT = "12px system-ui, sans-serif";
   const pen = document.createElement("canvas").getContext("2d");
@@ -385,7 +382,6 @@ function plot(given, width) {
 
   const view = svg("svg", { x: left, y: top, width: plotW, height: plotH });
   chart.append(view);
-  // Shaded regions between a curve and a baseline or a second curve.
   for (const area of areas) {
     const [from, to] = [
       Math.max(x.lo, area.from ?? x.lo),
@@ -410,7 +406,6 @@ function plot(given, width) {
       }),
     );
   }
-  // Bars on the numeric axis, for histograms and Riemann sums.
   for (const [x0, x1, height, c] of bars) {
     const [a, b] = [y.at(0), y.at(height)];
     const paint = color(c ?? 1);

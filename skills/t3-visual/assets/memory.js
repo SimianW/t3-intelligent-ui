@@ -1,4 +1,3 @@
-// Names, call frames and the objects they refer to. "@id" is a reference.
 function memory(options, width) {
   const { svg, color, tint, textWidth, fit, number } = kit;
   const W = Math.max(200, Math.floor(width) || 0);
@@ -62,7 +61,6 @@ function memory(options, width) {
     }),
   );
 
-  // Objects sit one column further right for every reference on the way.
   const order = [];
   const visit = (id, depth) => {
     const object = objects.get(id);
@@ -101,7 +99,6 @@ function memory(options, width) {
     object.x = 2 + base + gap;
     for (let d = 0; d < column; d++) object.x += cols[d] + gap;
     if (stacked) object.x += Math.min(object.depth, 1) * 14;
-    // A chain keeps its row. Branches move down to free space.
     const owner = order.find((o) => o.rows.some(([, v]) => ref(v) === object.id));
     const want = !stacked && owner && owner !== object && owner.y != null ? owner.y : 2;
     object.y = Math.max(ends[column] ?? 2, want);
@@ -225,7 +222,6 @@ function memory(options, width) {
     });
     if (object.lost) [...root.childNodes].slice(from).forEach((n) => n.setAttribute("opacity", 0.45));
   }
-  // Wires ending at the same object enter at separate heights.
   const landings = new Map();
   for (const wire of wires) landings.set(wire[2], (landings.get(wire[2]) ?? 0) + 1);
   const used = new Map();

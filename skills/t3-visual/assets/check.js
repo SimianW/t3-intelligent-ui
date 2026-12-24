@@ -1,4 +1,3 @@
-// Turns a built view into a sheet of its states at phone width.
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const app = document.getElementById("app");
@@ -49,7 +48,6 @@ requestAnimationFrame(() =>
       sheet.append(copy);
     }
 
-    // Positions where moving a slider leaves the picture as it was.
     function still(slider, where) {
       if (slider.closest("[hidden]")) return;
       const count = Math.round((slider.max - slider.min) / slider.step);
@@ -67,7 +65,6 @@ requestAnimationFrame(() =>
     }
 
     snap("Start");
-    // Every caption of every option along the main slider, as text.
     for (const radio of groups.length ? groups.flat() : [null]) {
       reset();
       if (radio) pick(radio);

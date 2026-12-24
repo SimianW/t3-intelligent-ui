@@ -1,11 +1,9 @@
-// A coordinate plane with equal units on both axes.
 function plane(options, width) {
   const { svg, color, tint, number } = kit;
   const x = kit.pair(options.x, "plane: x");
   const y = kit.pair(options.y, "plane: y");
   const W = Math.max(160, Math.floor(width) || 0);
   const limit = options.height ?? 380;
-  // Numbers stand in a margin, clear of whatever is drawn.
   const [LEFT, FOOT] = [26, 18];
   const unit = Math.min((W - LEFT) / (x[1] - x[0]), limit / (y[1] - y[0]));
   const w = unit * (x[1] - x[0]);
