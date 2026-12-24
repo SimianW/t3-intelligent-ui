@@ -672,8 +672,9 @@ const {
           `show control "${key}" must be made by range(), choice(), steps(), point(), text(), cell(), ask() or again()`,
         );
 
+    const looked = new Set();
     for (const [key, { land = {}, node, read }] of entries) {
-      // Options that differ in where they put the sliders are named by those numbers. Once a slider moves away, none is chosen.
+      // Options that only move sliders are named by those numbers. Once a slider moves away, none is chosen.
       const sliders = Object.entries(land)
         .map(([target, values]) => ({
           values,
@@ -688,7 +689,7 @@ const {
           moved.node.addEventListener("input", () =>
             node.classList.toggle(
               "left",
-              sliders.some(({ slider, values }) => values[read()] != null && slider.valueAsNumber !== values[read()]),
+              !looked.has(key) && sliders.some(({ slider, values }) => values[read()] != null && slider.valueAsNumber !== values[read()]),
             ),
           );
       for (const [target, values] of Object.entries(land)) {
@@ -927,6 +928,12 @@ const {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
       );
+      // Note which options the figure itself looks at. The others only move sliders.
+      for (const [key, { land }] of entries) {
+        if (!land) continue;
+        const value = values[key];
+        Object.defineProperty(values, key, { enumerable: true, get: () => (looked.add(key), value) });
+      }
       for (const [key, input] of entries)
         if (input.resolve) values[key] = input.resolve(values);
       for (const [, input] of entries)

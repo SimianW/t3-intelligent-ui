@@ -619,6 +619,14 @@ const cases = {
     const [first, whole] = await page.locator(".panel").first().evaluate((n) => [n.offsetWidth, n.parentNode.offsetWidth]);
     if (page.viewportSize().width > 480) assert(first / whole > 0.42, `${first} of ${whole}`);
   },
+  async "an option the figure uses stays lit when a slider moves"(open) {
+    const page = await open(
+      `show({d:choice("Debounce",["300 ms","600 ms"],0,{gap:[2,7]}),gap:range("Gap",0,10,1,2)},({d,gap})=>note([300,600][d]+" "+gap))`,
+    );
+    await page.getByRole("slider").press("ArrowRight");
+    assert.equal(await page.locator(".note").textContent(), "300 3");
+    assert.equal(await page.locator(".left").count(), 0);
+  },
 };
 
 async function sheet(browser) {
