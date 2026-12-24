@@ -361,21 +361,22 @@ const {
       for (let i = 0; i < items.length; i++) {
         const drawn = Number(items[i].getAttribute?.("width"));
         const text = [];
+        const keys = [];
         while (
           drawn &&
           drawn < width * 0.55 &&
           items[i + 1]?.matches?.(".note, .stats, .legend, .code")
         )
-          text.push(items[++i]);
-        const figure = text.length ? items[i - text.length] : items[i];
-        if (!text.length) out.push(figure);
+          (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
+        const figure = items[i - text.length - keys.length];
+        if (!text.length) out.push(figure, ...keys);
         else {
           figure.style.margin = "0";
           out.push(
             el(
               "div",
               { className: "beside" },
-              figure,
+              el("div", {}, figure, ...keys),
               el("div", {}, ...text),
             ),
           );
@@ -470,14 +471,35 @@ const {
     );
   }
 
+  // A value may be a matrix, given as rows of entries.
+  function matrix(rows) {
+    const grid = el(
+      "span",
+      { className: "matrix" },
+      ...rows.flat().map((entry) => el("span", {}, kit.number(entry))),
+    );
+    grid.style.gridTemplateColumns = `repeat(${rows[0].length}, auto)`;
+    return grid;
+  }
+
   function stats(rows) {
-    return el(
+    const list = el(
       "dl",
       { className: "stats" },
       ...rows.map(([label, value]) =>
-        el("div", {}, el("dt", {}, String(label)), el("dd", {}, String(value))),
+        el(
+          "div",
+          {},
+          el("dt", {}, String(label)),
+          el("dd", {}, Array.isArray(value?.[0]) ? matrix(value) : String(value)),
+        ),
       ),
     );
+    // Full rows only: four values stand as four or as two by two, never 3 + 1.
+    const count = rows.length;
+    list.style.setProperty("--wide", count <= 5 ? count : Math.ceil(count / 2));
+    list.style.setProperty("--narrow", count <= 3 ? count : count % 3 ? 2 : 3);
+    return list;
   }
 
   function code(source, highlighted = []) {

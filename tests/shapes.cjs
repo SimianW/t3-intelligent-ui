@@ -119,6 +119,17 @@ const cases = {
     await go.click();
     assert.equal(await page.locator(".module .on").count(), 0);
   },
+  async "four values never leave one alone"(open) {
+    const page = await open(
+      `show({},()=>stats([["m",[[1,-1],[0,2]]],["b",2],["c",3],["d",4]]))`,
+    );
+    const tops = await page.locator(".stats > div").evaluateAll((all) =>
+      all.map((n) => n.offsetTop),
+    );
+    const last = tops.filter((top) => top === tops[3]).length;
+    assert(last === 4 || last === 2);
+    assert.deepEqual(await page.locator(".matrix > span").allTextContents(), ["1", "−1", "0", "2"]);
+  },
   async "shares add up and dots match their counts"(open) {
     const page = await open(
       `show({},(v,w)=>[bars({items:[["All",[["x",1,1],["y",3,2]]]],share:true},w),crowd({groups:[["x",7,1],["y",13]]},w)])`,

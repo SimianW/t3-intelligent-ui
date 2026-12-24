@@ -173,7 +173,7 @@ input[type="range"]:focus-visible {
 
 .beside {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: fit-content(55%) minmax(0, 1fr);
   gap: 16px 28px;
   align-items: center;
 }
@@ -338,9 +338,31 @@ button:focus-visible,
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+  grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
   gap: 8px 16px;
   margin: 0;
+}
+
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+  }
+}
+
+.beside .stats,
+.split .stats {
+  grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+}
+
+.matrix {
+  display: inline-grid;
+  gap: 0 14px;
+  padding: 1px 10px;
+  border: solid var(--ink);
+  border-width: 0 2px;
+  border-radius: 7px;
+  font-size: 17px;
+  text-align: right;
 }
 
 .stats dt {

@@ -12,7 +12,7 @@ First name the one thing the reader pictures wrongly. Draw that, with their expe
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
 
-Preview both at once, `check.html` at width 1120. Read each state as the reader would: is its caption true there, is the first state before anything happened, does the last say it is done? Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
+Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and stay there when they switch options? Is every caption true, and does the last step say it is done? Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -38,8 +38,8 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `tracks({x:[0,10], unit, rows:[[name,[[start,end,label,color]]]], at})` intervals on one clock.
 - `bars({items:[[label,value,color]], unit, share:true})` For parts, value is `[[name,amount,color]]`.
 - `crowd({groups:[[label,count,color]]})` one dot per case.
-- `code(source,[lines])`, `stats([[label,value]])`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
+- `code(source,[lines])`, `stats([[label,value]])` where a value may be a matrix `[[1,0],[0,1]]`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 
-The reply must stand alone without the figure, and be short: the answer, the reason they went wrong, then what each option in the figure shows. Compare every sentence about an example with its state in `check.html`. Cut tables and steps the figure already shows, and theory, history or alternatives they did not ask for. Give side findings one line each.
+The reply must stand alone without the figure, and be short: the answer, the reason they went wrong, then what each option and button in the figure shows, and at which step. Compare every sentence about an example with its state in `check.html`. Cut tables and steps the figure already shows, and theory, history or alternatives they did not ask for. Give side findings one line each.
