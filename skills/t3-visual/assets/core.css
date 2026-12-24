@@ -608,6 +608,15 @@ details[open] > summary {
   margin-bottom: 6px;
 }
 
+.path {
+  margin: 0 0 6px;
+  font: 12px/1.8 var(--font-mono, ui-monospace, monospace);
+}
+
+.path b {
+  color: var(--c1);
+}
+
 .routes button {
   padding: 4px 12px;
 }

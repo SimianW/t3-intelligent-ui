@@ -173,12 +173,12 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.25 : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.4 : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,
           transform: `translate(${tip[0]} ${tip[1]}) rotate(${turn})`,
-          opacity: far ? 0.25 : null,
+          opacity: far ? 0.4 : null,
         }),
       );
     }
@@ -233,10 +233,15 @@ function modules(options, width) {
       return button;
     }),
   );
+  const path = route && el("p", { className: "path" });
+  route?.files.forEach((file, i) =>
+    path.append(...(i ? [" → "] : []), el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`),
+  );
   return el(
     "div",
     { className: "stack" },
     ...(routes.length ? [tabs] : []),
+    ...(path ? [path] : []),
     board,
     ...(chosen && !route ? [detail] : []),
   );

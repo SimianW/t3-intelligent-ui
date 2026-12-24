@@ -43,6 +43,22 @@ const cases = {
     );
     assert(a.y === b.y && a.x < b.x);
   },
+  async "an option lands on its own step"(open) {
+    const page = await open(
+      `show({m:choice("Case",["A","B"],0,{n:[2,4]}),n:range("n",0,5,1,2)},({m,n})=>note(m+"/"+n))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    await page.getByText("B", { exact: true }).click();
+    assert.equal(await text(), "1/4");
+    await page.getByRole("slider").press("Home");
+    assert.equal(await text(), "1/0");
+    await page.getByText("A", { exact: true }).click();
+    assert.equal(await text(), "0/2");
+  },
+  async "Chinese captions get full-width marks outside code"(open) {
+    const page = await open('show({},()=>note("**跑飞**:x 没了,y 变大, `a, b` 与 m=1,3"))');
+    assert.equal(await page.locator(".note").innerText(), "跑飞：x 没了，y 变大，a, b 与 m=1,3");
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,

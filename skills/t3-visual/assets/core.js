@@ -25,9 +25,27 @@ const {
     return node;
   }
 
+  // Chinese prose takes full-width punctuation. Code spans keep theirs.
+  function punctuate(text) {
+    const wide = { ",": "，", ":": "：", ";": "；", "?": "？", "!": "！" };
+    const han = "[\\u3400-\\u9fff」』）]";
+    const after = new RegExp(`(${han}\\**) ?([,:;?!])(\\**) ?`, "g");
+    const before = new RegExp(`([,:;?!])(\\**) ?(?=\\**${han})`, "g");
+    return text
+      .split(/(`[^`]+`)/)
+      .map((part) =>
+        part[0] === "`"
+          ? part
+          : part
+              .replace(after, (_, a, mark, b) => a + wide[mark] + b)
+              .replace(before, (_, mark, b) => wide[mark] + b),
+      )
+      .join("");
+  }
+
   // Inline emphasis for prose: **bold** and `code`.
   function rich(text) {
-    return String(text)
+    return punctuate(String(text))
       .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
       .filter(Boolean)
       .map((part) => {
@@ -38,8 +56,8 @@ const {
       });
   }
 
-  function control(node, read) {
-    const result = { node, read };
+  function control(node, read, write) {
+    const result = { node, read, write };
     controls.add(result);
     return result;
   }
@@ -97,10 +115,16 @@ const {
         el("div", {}, less, input, more),
       ),
       () => input.valueAsNumber,
+      (value) => {
+        input.value = value;
+        sync();
+      },
     );
   }
 
-  function choice(label, options, initial = 0) {
+  // `land` names other controls and the value each option moves them to, as in
+  // { step: [3, 8] }.
+  function choice(label, options, initial = 0, land = {}) {
     if (!Array.isArray(options) || !options.length)
       throw new TypeError(`choice("${label}") needs an array of options`);
     if (!Number.isInteger(initial) || !(initial in options))
@@ -119,15 +143,18 @@ const {
       ),
     );
     group.setAttribute("aria-labelledby", name);
-    return control(
+    const chosen = () => inputs.findIndex((input) => input.checked);
+    const result = control(
       el(
         "div",
         { className: "control" },
         el("span", { id: name }, String(label)),
         group,
       ),
-      () => inputs.findIndex((input) => input.checked),
+      chosen,
     );
+    result.land = land;
+    return result;
   }
 
   function icon(d) {
@@ -210,6 +237,11 @@ const {
         el("div", {}, back, play, next, input, output),
       ),
       () => list[Math.min(last, input.valueAsNumber)],
+      (value) => {
+        stop();
+        input.value = Math.min(last, value);
+        sync();
+      },
     );
   }
 
@@ -337,6 +369,17 @@ const {
           `show control "${key}" must be created by range(), choice(), steps(), point(), ask() or again()`,
         );
 
+    for (const [key, { land = {}, node, read }] of entries)
+      for (const [target, values] of Object.entries(land)) {
+        const write = inputs[target]?.write;
+        if (!write)
+          throw new TypeError(`choice "${key}" cannot move a control named "${target}"`);
+        node.addEventListener("input", () => {
+          const value = values[read()];
+          if (value != null) write(value);
+        });
+      }
+
     const output = el("div", { className: "view" });
     const section = el("section", { className: "visual" }, output);
     const slots = [];
@@ -358,7 +401,30 @@ const {
     function beside(items) {
       if (width < 560) return items;
       const out = [];
+      const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
+      const lines = (item) =>
+        Math.max(...item.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace"))) + 64;
       for (let i = 0; i < items.length; i++) {
+        // Short code stands beside the figure it drives.
+        if (
+          items[i].matches?.(".code") &&
+          lines(items[i]) + span(items[i + 1]) + 28 <= width
+        ) {
+          const [source, drawn] = [items[i], items[i + 1]];
+          const keys = [];
+          i++;
+          while (items[i + 1]?.matches?.(".legend")) keys.push(items[++i]);
+          drawn.style.margin = "0";
+          const row = el("div", { className: "beside" }, source, el("div", {}, drawn, ...keys));
+          // Equal halves keep the code still while the figure changes width.
+          const half = (width - 28) / 2;
+          row.style.gridTemplateColumns =
+            lines(source) <= half && span(drawn) <= half
+              ? "repeat(2, minmax(0, 1fr))"
+              : `minmax(0, 1fr) ${span(drawn)}px`;
+          out.push(row);
+          continue;
+        }
         const drawn = Number(items[i].getAttribute?.("width"));
         const text = [];
         const keys = [];
