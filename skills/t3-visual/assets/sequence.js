@@ -222,10 +222,10 @@ function sequence(options, width) {
         }),
       );
     else group.append(svg("circle", { cx: ex, cy: ey, r: 5, fill: ink }));
-    const tilt = (Math.atan2(y2 - row.y, Math.abs(x2 - x1)) * 180 * way) / Math.PI;
-    const middle = later ? 0.42 : 0.5;
-    const [cx, cy] = [x1 + (x2 - x1) * middle, row.y + (y2 - row.y) * middle];
-    const words = svg("g", later ? { transform: `rotate(${tilt} ${cx} ${cy})` } : {});
+    // A slanted line has its own row at the start, so its words stand level there and meet no others.
+    const half = Math.max(0, ...lines.map((line) => textWidth(line, FONT))) / 2;
+    const [cx, cy] = [later ? x1 + way * Math.min(half + 6, Math.abs(x2 - x1) / 2) : (x1 + x2) / 2, row.y];
+    const words = svg("g", {});
     lines.forEach((line, k) =>
       words.append(
         // A plain ground, or the dashed lifelines show between the letters.

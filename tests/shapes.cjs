@@ -582,6 +582,17 @@ const cases = {
     );
     assert.equal(await page.locator(".legend > span").count(), 4);
   },
+  async "words on a slanted message stay clear of the level ones"(open) {
+    const page = await open(
+      `show({},(v,w)=>sequence({actors:[["A"],["B"]],messages:[["A","B","old A",2,{lands:6}],["A","B","SYN"],["B","A","SYN + ACK"],["A","B","ACK"],["A","B","new data"],["B","A","ACK 1"],["B","B","takes it"]],at:7},Math.min(w,330)))`,
+    );
+    const boxes = await page.locator("svg[role=img] text").evaluateAll((all) =>
+      all.map((n) => [n.textContent, n.getBoundingClientRect()]).map(([words, r]) => ({ words, l: r.left, t: r.top, r: r.right, b: r.bottom })),
+    );
+    const old = boxes.find((box) => box.words === "old A");
+    for (const box of boxes)
+      if (box !== old) assert(!(box.l < old.r - 1 && box.r > old.l + 1 && box.t < old.b - 3 && box.b > old.t + 3), `old A meets ${box.words}`);
+  },
 };
 
 async function sheet(browser) {
@@ -618,6 +629,13 @@ async function sheet(browser) {
   await crowded.locator("#sheet").waitFor();
   assert(lines.some((line) => line.includes('"stuck" is always 1 of 5')), lines.join());
   assert(!lines.some((line) => line.includes('"twice" is always')), lines.join());
+  lines.length = 0;
+  const early = build(
+    `show({s:steps([1,2,3,4,5,6],0)},({s},w)=>[note("step "+s),plot({x:[0,6],lines:[{points:[[0,0],[s,s*s]]}]},w)])`,
+  );
+  await crowded.goto(early.replace("view.html", "check.html"));
+  await crowded.locator("#sheet").waitFor();
+  assert(lines.some((line) => /83% of a grid or chart is blank/.test(line)), lines.join());
   lines.length = 0;
   const heavy = build(
     `show(Object.fromEntries([1,2,3].map((n)=>["c"+n,choice("Which case "+n,["the first long option","the second long option","the third one"])])),(v,w)=>[note(JSON.stringify(v)),plot({x:[0,1],lines:[{fn:x=>x}]},w)])`,

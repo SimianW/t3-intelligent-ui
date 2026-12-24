@@ -582,6 +582,12 @@ function plot(given, width) {
 
   const root = document.createElement("div");
   root.className = "plot";
+  // How much of the width no line has reached yet, for the check sheet.
+  const [start, finish] = options.x;
+  const reach = (options.lines ?? []).map(({ points }) =>
+    points ? Math.max(start, ...points.map((p) => p?.[0]).filter(Number.isFinite)) : finish,
+  );
+  if (reach.length) root.dataset.blank = ((finish - Math.max(...reach)) / (finish - start)).toFixed(2);
   const named = [
     ...styled,
     ...areas.map((area) => ({ ...area, block: true, stroke: color(area.color ?? 1) })),

@@ -115,9 +115,9 @@ function survey(app) {
       if (WIDE - r > 60) holes.push({ x: r + 12, y: t, w: WIDE - r - 12, h: b - t });
     }
   }
-  const blank = [...(view?.querySelectorAll("svg[data-blank]") ?? [])].filter((grid) => grid.dataset.blank > 0.5);
+  const blank = [...(view?.querySelectorAll("[data-blank]") ?? [])].filter((grid) => grid.dataset.blank > 0.5);
   if (blank.length && app.querySelector(".steps"))
-    advice.push(`${Math.round(Math.max(...blank.map((grid) => grid.dataset.blank)) * 100)}% of a grid is blank when the figure opens. Start on a later step, where the difference shows.`);
+    advice.push(`${Math.round(Math.max(...blank.map((grid) => grid.dataset.blank)) * 100)}% of a grid or chart is blank when the figure opens. Start on a later step, where the difference shows.`);
   if (panel?.offsetHeight > 104)
     advice.push(`controls take ${panel.offsetHeight} of the height. Keep them to two rows: drop the control that proves least, or make it an option of another.`);
   const small = [...sizes].filter(([size]) => size < 11);
