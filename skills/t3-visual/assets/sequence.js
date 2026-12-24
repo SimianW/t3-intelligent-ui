@@ -114,6 +114,7 @@ function sequence(options, width) {
     "font-family": "system-ui, sans-serif",
   });
   chart.style.display = "block";
+  chart.dataset.graph = "";
   const write = (words, x, ty, attributes) =>
     svg(
       "text",

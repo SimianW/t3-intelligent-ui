@@ -612,6 +612,13 @@ const cases = {
     const dots = await page.locator(".crowd-rows svg").evaluateAll((all) => all.map((n) => n.childElementCount));
     assert.deepEqual(dots, [5, 10, 15]);
   },
+  async "a message chart keeps its half beside a wider neighbor"(open) {
+    const page = await open(
+      `show({},(v,w)=>panels(w,["fetch",w=>[sequence({actors:[["Your JS"],["Browser"],["Server"]],messages:[["Your JS","Browser","fetch()"],["Browser","Server","OPTIONS preflight"],["Server","Browser","200 for OPTIONS"]]},w)]],["curl",w=>[sequence({actors:[["curl"],["Server"]],messages:[["curl","Server","GET"],["Server","curl","200"]]},w),code("200 OK\\nno Access-Control-Allow-Origin header in this one\\n{}",[2])]]))`,
+    );
+    const [first, whole] = await page.locator(".panel").first().evaluate((n) => [n.offsetWidth, n.parentNode.offsetWidth]);
+    if (page.viewportSize().width > 480) assert(first / whole > 0.42, `${first} of ${whole}`);
+  },
 };
 
 async function sheet(browser) {
