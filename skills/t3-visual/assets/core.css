@@ -80,7 +80,8 @@ body {
 }
 
 .range {
-  flex: 1 1 280px;
+  flex: 1 1 var(--basis, 280px);
+  max-width: max(50% - 11px, var(--basis, 280px));
   flex-wrap: nowrap;
 }
 
@@ -90,7 +91,7 @@ body {
 }
 
 .steps {
-  flex: 1 1 360px;
+  flex: 1 1 var(--basis, 360px);
   flex-wrap: nowrap;
   gap: 4px 12px;
 }
@@ -624,6 +625,10 @@ button:focus-visible,
 }
 
 @media (max-width: 480px) {
+  .range {
+    max-width: 100%;
+  }
+
   .steps {
     flex-wrap: wrap;
   }

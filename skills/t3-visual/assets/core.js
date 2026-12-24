@@ -152,7 +152,7 @@ const {
 
   // A long name takes a wider share of the row instead of squeezing its slider.
   const roomFor = (label, track) =>
-    `flex-basis: ${Math.ceil(Math.min(300, kit.textWidth(label, "13px system-ui")) + track)}px`;
+    `--basis: ${Math.ceil(Math.min(300, kit.textWidth(label, "13px system-ui")) + track)}px`;
 
   // A slider drawn as a line with a knob. Dots mark the stops while there are few enough to aim at.
   function rail(input) {
@@ -588,7 +588,13 @@ const {
               ),
             0,
           );
-          const price = Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4;
+          // A chart can always shrink, so the lowest layout would squeeze it. It carries the point, so it keeps its half.
+          const pinched = drawn.reduce(
+            (sum, panel, i) => sum + (panel.querySelector(".plot") ? Math.max(0, 1 / count - widths[i] / room) * 600 : 0),
+            0,
+          );
+          const price =
+            Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4 + pinched;
           if (!best || price < best.price - 6) best = { price, option, talls };
         }
         ruler.remove();
@@ -614,6 +620,12 @@ const {
         // Grids of different length start at the same place, so equal positions sit across from each other.
         for (let k = 0; k < lines; k++) {
           const grids = cards.map((card) => card.children[k]);
+          // Keys that need a different number of lines would push one chart lower than the other.
+          const keys = grids.map((node) => node.querySelector(":scope > .plot-names"));
+          if (keys.every(Boolean)) {
+            const tallest = Math.max(...keys.map((key) => key.offsetHeight));
+            for (const key of keys) key.style.minHeight = `${tallest}px`;
+          }
           if (!grids.every((node) => node.matches("svg[data-grid]"))) continue;
           const most = Math.max(...grids.map((node) => node.clientWidth));
           for (const node of grids) node.style.marginInline = `${Math.max(0, (node.parentNode.clientWidth - 28 - most) / 2)}px auto`;

@@ -18,7 +18,7 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     String(
       Number.isSafeInteger(value) ? value : Number(value.toPrecision(15)),
     ).replaceAll("-", "−");
-  const withUnit = (text) => (unit ? `${text}\u00a0${unit}` : text);
+  const withUnit = (text) => (unit.trim() ? `${text}\u00a0${unit.trim()}` : text);
 
   function box(style, ...children) {
     const node = document.createElement("div");

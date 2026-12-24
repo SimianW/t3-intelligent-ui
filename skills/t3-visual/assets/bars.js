@@ -1,6 +1,7 @@
 function bars(options, width) {
   const { el, color, textWidth, number } = kit;
-  const { items, unit = "", share } = options;
+  const { items, share } = options;
+  const unit = String(options.unit ?? "").trim();
   if (!Array.isArray(items) || !items.length)
     throw new TypeError("bars: give items:[[label, value, color], …]");
   const W = Math.max(160, Math.floor(width) || 0);

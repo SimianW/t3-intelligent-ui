@@ -11,7 +11,12 @@ function lanes(options, width) {
     const need = (items ?? []).reduce((sum, item) => sum + kit.textWidth([item].flat()[0], "600 13px system-ui") + 30, 0);
     return need > (width || Infinity) - widest - 40;
   });
-  if (width < 480 && crowded) root.classList.add("stacked");
+  // Once the rows had to stack, they stay stacked, so stepping does not make them jump.
+  const was = kit.keep(false);
+  if (document.documentElement.clientWidth < 480 && (crowded || was.value)) {
+    was.store(true);
+    root.classList.add("stacked");
+  }
   if (options.aria) root.setAttribute("aria-label", options.aria);
   for (const [name, items, paint] of rows) {
     if (!Array.isArray(items))
