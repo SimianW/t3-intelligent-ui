@@ -627,6 +627,16 @@ const cases = {
     assert.equal(await page.locator(".note").textContent(), "300 3");
     assert.equal(await page.locator(".left").count(), 0);
   },
+  async "references in a list leave from lines of their own"(open) {
+    const page = await open(
+      `show({},(v,w)=>memory({heap:{grid:["@a","@a","@a"],a:[1,0,0]},titles:{grid:"grid",a:"row A"},marks:{a:2}},Math.min(w,320)))`,
+    );
+    const spots = await page.locator("svg circle").evaluateAll((all) => all.map((n) => [n.getAttribute("cx"), n.getAttribute("cy")]));
+    assert.equal(spots.length, 3);
+    assert.equal(new Set(spots.map(([x]) => x)).size, 1);
+    assert.equal(new Set(spots.map(([, y]) => y)).size, 3);
+    assert.equal(await page.locator("svg [opacity='0.45']").count(), 0);
+  },
 };
 
 async function sheet(browser) {

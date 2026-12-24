@@ -38,8 +38,10 @@ function memory(options, width) {
   });
   const objects = new Map(
     Object.entries(heap).map(([id, source]) => {
-      const list = Array.isArray(source);
       const rows = Object.entries(source ?? {});
+      // A list of references stands upright, so that each arrow leaves from its own line.
+      const upright = Array.isArray(source) && rows.length > 1 && rows.every(([, value]) => ref(value));
+      const list = Array.isArray(source) && !upright;
       const names = list ? 0 : Math.max(0, ...rows.map(([key]) => textWidth(key, MONO)));
       const cell = rows.map(([, value]) => size(value));
       return [
@@ -50,7 +52,7 @@ function memory(options, width) {
           rows,
           names,
           cell,
-          title: options.titles?.[id] ?? (list ? "list" : "object"),
+          title: options.titles?.[id] ?? (Array.isArray(source) ? "list" : "object"),
           wide: textWidth(options.titles?.[id] ?? "", SMALL) + 6,
           w: list
             ? Math.max(30, cell.reduce((a, b) => a + b, 0))
@@ -75,7 +77,8 @@ function memory(options, width) {
   for (const frame of frames) for (const [, value] of frame.rows) if (ref(value)) visit(ref(value), 0);
   for (const object of objects.values())
     if (object.depth == null) {
-      object.lost = true;
+      // Without any names to start from, nothing counts as lost.
+      object.lost = frames.length > 0;
       visit(object.id, 0);
     }
   const base = Math.max(0, ...frames.map((f) => f.w));
