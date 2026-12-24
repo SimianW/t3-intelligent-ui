@@ -12,7 +12,7 @@ First name the one thing the reader pictures wrongly. Draw that, with their expe
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
 
-Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the captions of every step. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
+Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? The console lists the caption of every step of every option. Is each one true at its step, and does the last say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -32,7 +32,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 **Shapes** take `(options, w)`. Compose them freely. Colors are 1 to 6: 1 main, 2 contrast, 3 good, 5 wrong. Surprising is not wrong. Keep one color per thing.
 - `plot({x:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` The y axis fits what is drawn. Pass `y:[lo,hi]` only for a curve with a pole.
 - `plane({x, y, vectors:[[dx,dy,label,color,fromX,fromY]], shapes:[{points,label,color,dash}], lines, dots, circles:[[x,y,r,label,color]], matrix:[[a,b],[c,d]], drag})` equal units, `matrix` bends the grid.
-- `surface({f:(x,y)=>z, x, y, paths:[{points:[[x,y]],label,color}], dots:[[x,y,label]]})` turnable, beside its contour map.
+- `surface({f:(x,y)=>z, x, y, paths:[{points:[[x,y]],label,color}], dots:[[x,y,label]]})` turnable, beside its contour map, so give it the full width.
 - `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col]], at:{name:col}, range:[from,to], heat:true, pick})` For `values`, marks are `[col,color]`.
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
@@ -45,4 +45,4 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 
-The reply must stand alone without the figure, and stay under 300 words or 550 Chinese characters, code and formulas aside. Only a tour of a project may run to twice that. Give the answer, the reason they went wrong, then what each option and button in the figure shows, and at which step. Number a list only when its numbers are the figure's steps, and offer every value you mention as an option. Compare every sentence about an example with its state in `check.html`. Cut tables and steps the figure already shows, and theory, history or alternatives they did not ask for. Side findings get one line in total.
+The reply must stand alone without the figure, and stay under 300 words or 550 Chinese characters, code and formulas aside. Only a tour of a project may run to twice that. Give the answer, the reason they went wrong, then what each option and button in the figure shows, and at which step. Number a list only when its numbers are the figure's steps, and offer every value you mention as an option. Write about an option only from its listed steps, never from what the code ought to do. Cut tables and steps the figure already shows, and theory, history or alternatives they did not ask for. Side findings get one line in total.

@@ -67,17 +67,23 @@ requestAnimationFrame(() =>
     }
 
     snap("Start");
-    // Every caption along the main slider, as text.
-    const lead = sliders.findLast((s) => !s.closest("[hidden]"));
-    const count = lead ? Math.round((lead.max - lead.min) / lead.step) : 0;
-    if (count && count <= 24) {
-      for (let i = 0; i <= count; i++) {
-        put(lead, Number(lead.min) + i * lead.step);
-        const said = [...app.querySelectorAll(".view .note")].map((n) => n.textContent);
-        console.log(`${name(lead)} ${lead.value}: ${said.join(" / ").slice(0, 220)}`);
-      }
+    // Every caption of every option along the main slider, as text.
+    for (const radio of groups.length ? groups.flat() : [null]) {
       reset();
+      if (radio) pick(radio);
+      const lead = sliders.findLast((s) => !s.closest("[hidden]"));
+      const count = lead ? Math.round((lead.max - lead.min) / lead.step) : 0;
+      const lines = [];
+      for (let i = 0; i <= Math.min(count, 24); i++) {
+        if (lead) put(lead, Number(lead.min) + i * lead.step);
+        const said = [...app.querySelectorAll(".view .note")].map((n) => n.textContent);
+        lines.push(`${lead ? lead.value : ""}: ${said.join(" / ").slice(0, 160)}`);
+      }
+      // The preview shortens long messages, so send a few steps at a time.
+      for (let i = 0; i < lines.length; i += 3)
+        console.log(`[${radio?.parentNode.textContent.trim() ?? "all"}] ${lines.slice(i, i + 3).join(" | ")}`);
     }
+    reset();
     const cases = groups.length
       ? groups.flatMap((group) => group.map((radio) => radio))
       : [null];
