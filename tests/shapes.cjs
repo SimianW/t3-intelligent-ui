@@ -75,6 +75,20 @@ const cases = {
     await page.getByText("A", { exact: true }).click();
     assert.deepEqual(await seen(), ["a3", "2 / 3"]);
   },
+  async "a plot without a range keeps every point inside"(open) {
+    const page = await open(
+      `show({n:range("n",1,20,1,20)},({n},w)=>{const p=[];let s=0;for(let k=1;k<=n;k++){s+=(-1)**(k+1)*1.5**k/k;p.push([k,s])}return plot({x:[0,20],lines:[{points:p}],dots:[p[n-1]]},w)})`,
+    );
+    const inside = () =>
+      page.evaluate(() => {
+        const box = document.querySelector("svg[role=img]").getBoundingClientRect();
+        const dot = document.querySelector("svg circle")?.getBoundingClientRect();
+        return Boolean(dot) && dot.top >= box.top && dot.bottom <= box.bottom;
+      });
+    assert(await inside());
+    await page.getByRole("slider").press("Home");
+    assert(await inside());
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,

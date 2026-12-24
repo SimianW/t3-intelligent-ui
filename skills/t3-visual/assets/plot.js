@@ -1,4 +1,36 @@
-function plot(options, width) {
+// Without a y range, one is fitted to everything drawn inside the x range.
+function fitted(options) {
+  const [lo, hi] = options.x ?? [];
+  const near = (at) => at >= lo && at <= hi;
+  const exact = [];
+  const curves = [];
+  for (const line of options.lines ?? []) {
+    if (line.points)
+      for (const p of line.points) if (p && near(p[0])) exact.push(p[1]);
+    if (line.fn)
+      for (let i = 0; i <= 200; i++) curves.push(line.fn(lo + ((hi - lo) * i) / 200));
+  }
+  for (const [at, value] of options.dots ?? []) if (near(at)) exact.push(value);
+  for (const bar of options.bars ?? []) exact.push(0, bar[2]);
+  for (const area of options.areas ?? []) {
+    if (typeof area.base !== "function") exact.push(area.base ?? 0);
+    if (typeof area.fn === "number") exact.push(area.fn);
+  }
+  // A pole should not flatten the rest of its curve.
+  const sorted = curves.filter(Number.isFinite).sort((a, b) => a - b);
+  const cut = Math.floor(sorted.length * 0.03);
+  const values = [
+    ...exact.filter(Number.isFinite),
+    ...sorted.slice(cut, sorted.length - cut),
+  ];
+  if (!values.length) return [-1, 1];
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const room = (high - low || Math.abs(high) || 1) * 0.08;
+  return [low === 0 ? 0 : low - room, high + room];
+}
+
+function plot(given, width) {
+  const options = given.y ? given : { ...given, y: fitted(given) };
   const { lines = [], dots = [], bars = [], areas = [], xLabel, yLabel } = options;
   const FONT = "12px system-ui, sans-serif";
   const pen = document.createElement("canvas").getContext("2d");
