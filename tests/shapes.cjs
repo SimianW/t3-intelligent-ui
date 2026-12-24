@@ -89,6 +89,32 @@ const cases = {
     await page.getByRole("slider").press("Home");
     assert(await inside());
   },
+  async "typed input keeps the last good value"(open) {
+    const page = await open(
+      `const list=s=>{const a=s.split(",").map(Number);if(a.some(Number.isNaN))throw Error("Type numbers");return a};show({m:choice("Preset",["One","Two"],0,{a:["1,2","3,4,5"]}),a:text("List","1,2",list)},({a},w)=>[cells({values:a},w),note(a.join("+"))])`,
+    );
+    const said = () => page.locator(".note").innerText();
+    const box = page.getByRole("textbox");
+    await box.fill("7,8,9");
+    assert.equal(await said(), "7+8+9");
+    await box.fill("7,x");
+    assert.equal(await said(), "7+8+9");
+    assert.equal(await page.locator(".hint").innerText(), "Type numbers");
+    await page.getByText("Two", { exact: true }).click();
+    assert.equal(await said(), "3+4+5");
+    assert.equal(await page.locator(".hint").innerText(), "");
+  },
+  async "a clicked cell is picked"(open) {
+    const page = await open(
+      `show({p:cell("Pick a cell",0,0)},({p},w)=>[cells({rows:[[1,2],[3,4]],marks:[[...p,1]],pick:p},w),note(p.join())])`,
+    );
+    const target = page.locator("svg [role=button]");
+    const box = await target.boundingBox();
+    await target.click({ position: { x: box.width * 0.75, y: box.height * 0.75 } });
+    assert.equal(await page.locator(".note").innerText(), "1,1");
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await page.locator(".note").innerText(), "0,1");
+  },
   async "a control hides where it does nothing"(open) {
     const page = await open(
       `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,

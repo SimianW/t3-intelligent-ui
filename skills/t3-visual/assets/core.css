@@ -194,6 +194,40 @@ input[type="range"]:focus-visible {
   gap: 14px;
 }
 
+.text {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.text input {
+  width: 100%;
+  max-width: 320px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--paper));
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px var(--font-mono, ui-monospace, monospace);
+}
+
+.text input[aria-invalid] {
+  border-color: var(--c5);
+}
+
+.text input:focus-visible {
+  outline: 2px solid var(--c1);
+  outline-offset: 1px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--c5);
+  font-size: 12px;
+}
+
+.hint:empty {
+  display: none;
+}
+
 .steps > div {
   display: flex;
   grid-column: 1 / -1;

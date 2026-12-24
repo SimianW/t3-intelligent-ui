@@ -5,7 +5,7 @@ description: In T3 Code, show how something behaves instead of only telling. Use
 
 First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, never behind a switch, and open on the moment it goes wrong. One figure usually does. Never show more than two. Then hold it to these:
 
-- **Their own case.** Do not only replay the given input. Vary it one change at a time, keeping its names and numbers, rather than swapping in a new example. Let the reader reach every input the reply mentions, one that behaves, one that takes the other branch and one that looks harmless but still fails. Use a slider for a number that can be anything, crossing the point where the outcome flips, and `again` for chance.
+- **Their own case.** Do not only replay the given input. Vary it one change at a time, keeping its names and numbers, rather than swapping in a new example. Let the reader reach every input the reply mentions, one that behaves, one that takes the other branch and one that looks harmless but still fails. Use a slider for a number that can be anything, crossing the point where the outcome flips, `again` for chance, and `text` where they would want their own data.
 - **One set of numbers.** Every number and claim in the reply can be seen or set in the figure, general claims such as "any other start fails too" included. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
 - **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values. Show code whole and light the line that runs on every step. When a value swings or drifts as the steps go by, plot the value itself against the step.
 - **Named parts.** Name an option by what it shows, such as "gap in the middle", and mark the line or value it changes. Every color, row and column says what it is. A color means one thing. Axes hold still while stepping and refit when the case changes. The one-line conclusion and at most three live numbers go right under the controls, above the figure.
@@ -20,9 +20,11 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 ```
 
 **Controls** go in `show`'s first argument, `{}` for none. The view gets their values.
-- `range(label, min, max, step, start)` number. `choice(label, [names], start, {n:[3,5]})` index. The last part moves control `n` when an option is picked, so each option lands on its own key step.
+- `range(label, min, max, step, start)` number. `choice(label, [names], start, {n:[3,5]})` index. The last part moves control `n`, of any kind, when an option is picked, so each option lands on its own key step.
 - `steps([frames], startIndex)` current frame, with play and back. It shows the frame index from 0, so frame 0 is the start and the reply can cite the same numbers. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
 - `point(label, x, y, step)` `[x, y]`, dragged inside `plane({drag:[p]})`.
+- `text(label, "9,7,8", s=>value)` typed input. Throw an Error saying what to type, and the last good value stays. Use it for a list or word the reader will want to replace, beside presets.
+- `cell(label, row, col)` `[row, col]`, picked by clicking in `cells({pick:p})`.
 - `ask(question, [options], rightIndex, why)` lets the reader commit before seeing. Gives the picked index or -1.
 - `again(label)` press count, for `random(count)` which returns a repeatable generator.
 - `when(control, ({i})=>i===2)` hides a control in cases where it does nothing.
@@ -31,7 +33,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `plot({x:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})` The y axis fits what is drawn. Pass `y:[lo,hi]` only for a curve with a pole.
 - `plane({x, y, vectors:[[dx,dy,label,color,fromX,fromY]], shapes:[{points,label,color,dash}], lines, dots, circles:[[x,y,r,label,color]], matrix:[[a,b],[c,d]], drag})` equal units, `matrix` bends the grid.
 - `surface({f:(x,y)=>z, x, y, paths:[{points:[[x,y]],label,color}], dots:[[x,y,label]]})` turnable, beside its contour map.
-- `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col]], at:{name:col}, range:[from,to], heat:true})` For `values`, marks are `[col,color]`.
+- `cells({values:[…] | rows:[[…]], rowLabels, colLabels, marks:[[row,col,color]], path:[[row,col]], at:{name:col}, range:[from,to], heat:true, pick})` For `values`, marks are `[col,color]`.
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
 - `flow({nodes:[[id,label,detail]], edges:[[from,to,label]], active:[id,id]})` lights one connected route.

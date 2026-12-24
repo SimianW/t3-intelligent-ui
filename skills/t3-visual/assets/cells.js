@@ -158,6 +158,45 @@ function cells(options, width) {
       }),
     );
 
+  const { pick } = options;
+  if (pick) {
+    if (!pick.move) throw new TypeError("cells: pick needs a value made by cell()");
+    const go = (r, c) => {
+      if (r >= 0 && r < rows.length && c >= 0 && c < count) pick.move([r, c]);
+    };
+    const [pr, pc] = pick;
+    const target = svg("rect", {
+      x: left(0),
+      y: upper(0),
+      width: size * count,
+      height: tall * rows.length,
+      fill: "transparent",
+      tabindex: 0,
+      role: "button",
+      "aria-label": `Cell ${pr}, ${pc}. Click a cell or use the arrow keys.`,
+    });
+    target.style.cursor = "pointer";
+    target.addEventListener("click", (event) => {
+      const box = target.getBoundingClientRect();
+      go(
+        Math.floor(((event.clientY - box.top) / box.height) * rows.length),
+        Math.floor(((event.clientX - box.left) / box.width) * count),
+      );
+    });
+    target.addEventListener("keydown", (event) => {
+      const by = {
+        ArrowUp: [-1, 0],
+        ArrowDown: [1, 0],
+        ArrowLeft: [0, -1],
+        ArrowRight: [0, 1],
+      }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      go(pr + by[0], pc + by[1]);
+    });
+    root.append(target);
+  }
+
   const hops = options.path ?? [];
   for (let i = 1; i < hops.length; i++) {
     const [a, b] = [hops[i - 1], hops[i]].map(([r, c]) => [
