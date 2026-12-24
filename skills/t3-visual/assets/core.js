@@ -500,18 +500,16 @@ const {
     const count = parts.length;
     const side = count > 1 && width >= (count > 2 ? 640 : 560);
     const room = width - GAP * (count - 1);
-    const draw = (widths) =>
-      parts.map(({ title, make }, i) =>
-        el(
-          "section",
-          { className: "panel" },
-          ...(title ? [el("h3", {}, ...rich(title))] : []),
-          ...[make(Math.floor(widths[i]) - EDGE)]
-            .flat(Infinity)
-            .filter((item) => item != null && item !== false)
-            .map((item) => (typeof item === "string" ? note(item) : item)),
-        ),
-      );
+    const draw = (widths, talls = []) =>
+      parts.map(({ title, make }, i) => {
+        kit.tall = talls[i];
+        const made = [make(Math.floor(widths[i]) - EDGE)]
+          .flat(Infinity)
+          .filter((item) => item != null && item !== false)
+          .map((item) => (typeof item === "string" ? note(item) : item));
+        kit.tall = undefined;
+        return el("section", { className: "panel" }, ...(title ? [el("h3", {}, ...rich(title))] : []), ...made);
+      });
     const board = el("div", { className: "panels" });
     board.style.gap = `${GAP}px`;
     const chosen = kit.keep(null);
@@ -536,6 +534,7 @@ const {
             : [weights, ...weights.map((_, i) => weights.map((_, k) => (k === i ? 1.6 : 1)))];
         const ruler = el("div", { className: "ruler" });
         document.body.append(ruler);
+        const hooks = scope.mounted.length;
         let best;
         for (const option of options) {
           const widths = split(option);
@@ -546,28 +545,33 @@ const {
           drawn.forEach((panel, i) => (panel.style.width = `${widths[i]}px`));
           ruler.replaceChildren(...drawn);
           const heights = drawn.map((panel) => panel.offsetHeight);
+          // A lone plot can grow to the height of its neighbor instead of leaving the card half empty.
+          const talls = drawn.map((panel, i) => {
+            const blank = Math.max(...heights) - heights[i];
+            return panel.querySelectorAll(".plot").length === 1 && blank > 24 ? 240 + Math.min(blank, 130) : undefined;
+          });
           const cut = drawn.reduce(
             (total, panel) =>
               total +
               [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0) +
               [...panel.querySelectorAll(".code")].reduce(
-                (t, block) => t + Math.max(0, codeWidth(block) - block.clientWidth),
+                (t, block) => t + (codeWidth(block) > block.clientWidth ? 15 + codeWidth(block) - block.clientWidth : 0),
                 0,
               ),
             0,
           );
           const price = Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4;
-          if (!best || price < best.price - 6) best = { price, option };
+          if (!best || price < best.price - 6) best = { price, option, talls };
         }
         ruler.remove();
-        scope.mounted.length = 0;
-        chosen.store({ width, option: best.option });
+        scope.mounted.length = hooks;
+        chosen.store({ width, ...best });
       }
       weights = scope.slots[now - 1].option;
     }
     const widths = split(weights);
     board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
-    board.append(...draw(widths));
+    board.append(...draw(widths, scope.slots[now - 1]?.talls));
     // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
     scope.mounted.push(() => {
       if (alike([...board.children])) return;
@@ -717,8 +721,19 @@ const {
       return out;
     }
 
+    // The key goes under the drawing it explains, so the drawing comes right after the conclusion.
+    function sink(items) {
+      const out = [...items];
+      for (let i = 0; i < out.length - 1; i++)
+        if (out[i].matches?.(".legend") && out[i + 1].matches?.("svg, .stack, .panels, .split, .scroll")) {
+          [out[i], out[i + 1]] = [out[i + 1], out[i]];
+          i++;
+        }
+      return out;
+    }
+
     function arrange(all) {
-      const [lead, ...others] = all;
+      const [lead, ...others] = sink(all);
       const items = [lead, ...couple(others)];
       const [first, second, ...rest] = items;
       if (!first.matches?.(".note")) return beside(items);

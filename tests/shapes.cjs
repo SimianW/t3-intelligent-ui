@@ -420,6 +420,15 @@ const cases = {
       assert.equal(await page.getByRole("alert").count(), 0, `at ${width}`);
     }
   },
+  async "panels leave the lines of a map before them alone"(open) {
+    const page = await open(
+      `show({},(v,w)=>[modules({groups:[["a",[["x"]]],["b",[["y"]]]],edges:[["x","y"]]},w),panels(w,["P",w=>[plot({x:[0,1],lines:[{fn:x=>x}]},w)]],["C",()=>[code(Array(18).fill("line").join("\\n"))]])])`,
+    );
+    if (page.viewportSize().width < 480) return;
+    assert.equal(await page.locator(".modules > svg path").count(), 2);
+    const [plot, code] = await page.locator(".panel > :last-child").evaluateAll((all) => all.map((n) => n.getBoundingClientRect().height));
+    assert(Math.abs(plot - code) < 24, `the plot fills its card: ${plot} beside ${code}`);
+  },
 };
 
 async function sheet(browser) {

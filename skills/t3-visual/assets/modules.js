@@ -250,7 +250,20 @@ function modules(options, width) {
       let tip;
       let turn;
       const [ax, bx] = [(a.l + a.r) / 2, (b.l + b.r) / 2];
-      if (b.t > a.b + 24 && Math.abs(ax - bx) > 8 && !level(from, to)) {
+      const across = [Math.min(ax, bx), Math.max(ax, bx)];
+      const blocked =
+        Math.abs(a.t - b.t) < 12 &&
+        [...chips.keys()].some((file) => {
+          if (file === from || file === to) return false;
+          const c = box(file);
+          return c.l > across[0] && c.r < across[1] && c.t < a.b && c.b > a.t;
+        });
+      if (blocked) {
+        const low = Math.max(a.b, b.b) + 16;
+        d = `M${ax} ${a.b}C${ax} ${low + 8} ${bx} ${low + 8} ${bx} ${b.b + 7}`;
+        tip = [bx, b.b];
+        turn = -90;
+      } else if (b.t > a.b + 24 && Math.abs(ax - bx) > 8 && !level(from, to)) {
         const bend = (b.t - a.b) / 2;
         d = `M${ax} ${a.b}C${ax} ${a.b + bend} ${bx} ${b.t - bend} ${bx} ${b.t - 7}`;
         tip = [bx, b.t];

@@ -34,6 +34,17 @@ function sequence(options, width) {
     return lines;
   }
 
+  // Break into lines of like length, so no single letter is left over on the last one.
+  function even(words, room, font) {
+    const lines = wrap(words, room, font);
+    if (lines.length < 2) return lines;
+    for (let tight = textWidth(words, font) / lines.length; tight < room; tight += 5) {
+      const next = wrap(words, tight, font);
+      if (next.length <= lines.length) return next;
+    }
+    return lines;
+  }
+
   const GUTTER = 22;
   const n = actors.length;
   const most = Math.min(150, (W - GUTTER) / n - 8);
@@ -67,14 +78,14 @@ function sequence(options, width) {
       const x = actors[a].x;
       const lo = a ? actors[a - 1].x + 8 : GUTTER;
       const hi = a < n - 1 ? actors[a + 1].x - 8 : W - 2;
-      row.lines = wrap(label ?? "", Math.min(210, hi - lo) - 16, FONT);
+      row.lines = even(label ?? "", Math.min(210, hi - lo) - 16, FONT);
       row.w = Math.max(40, ...row.lines.map((l) => textWidth(l, FONT) + 16));
       row.x = Math.max(lo, Math.min(hi - row.w, x - row.w / 2));
       row.h = row.lines.length * LINE + 10;
       row.y = y + 4;
       y += row.h + 14;
     } else {
-      row.lines = wrap(label ?? "", Math.abs(actors[a].x - actors[b].x) * (later ? 0.8 : 1) - 18, FONT);
+      row.lines = even(label ?? "", Math.abs(actors[a].x - actors[b].x) * (later ? 0.8 : 1) - 18, FONT);
       row.y = y + row.lines.length * LINE + (extra.lost ? 9 : 6);
       y = row.y + 14;
     }

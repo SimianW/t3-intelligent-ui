@@ -132,7 +132,7 @@ function plot(given, width) {
     160,
     Math.floor(width ?? document.getElementById("app")?.clientWidth) || 0,
   );
-  const H = Math.max(120, options.height || 240);
+  const H = Math.max(120, options.height || kit.tall || 240);
   const top = yLabel ? 26 : 8;
   const plotH = H - top - (xLabel ? 44 : 24);
   const y = scale("y", plotH, true, () => 32);
@@ -419,7 +419,7 @@ function plot(given, width) {
       svg("path", {
         d: "M" + outline.join("L") + "z",
         fill: color(area.color ?? 1),
-        "fill-opacity": 0.2,
+        "fill-opacity": 0.32,
       }),
     );
   }
@@ -577,6 +577,7 @@ function plot(given, width) {
   }
 
   const root = document.createElement("div");
+  root.className = "plot";
   const named = [
     ...styled,
     ...areas.map((area) => ({ ...area, block: true, stroke: color(area.color ?? 1) })),

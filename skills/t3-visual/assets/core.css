@@ -501,6 +501,7 @@ button:focus-visible,
 }
 
 .lead {
+  text-wrap: pretty;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -609,6 +610,7 @@ button:focus-visible,
 }
 
 .stats dt {
+  text-wrap: balance;
   color: var(--dim);
   font-size: 13px;
 }
