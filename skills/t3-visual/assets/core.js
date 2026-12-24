@@ -333,7 +333,8 @@ const {
   }
 
   // A button that counts its presses, for drawing a fresh random sample.
-  function again(label) {
+  // `when` hides it in cases where a new sample means nothing.
+  function again(label, when) {
     let count = 0;
     const button = el("button", { type: "button" }, String(label));
     const node = el("div", { className: "control again" }, button);
@@ -341,7 +342,10 @@ const {
       count++;
       node.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    return control(node, () => count);
+    return control(node, () => count, undefined, when && ((values) => {
+      node.hidden = !when(values);
+      return count;
+    }));
   }
 
   // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
@@ -580,7 +584,15 @@ const {
           "div",
           {},
           el("dt", {}, String(label)),
-          el("dd", {}, Array.isArray(value?.[0]) ? matrix(value) : String(value)),
+          el(
+            "dd",
+            {},
+            Array.isArray(value?.[0])
+              ? matrix(value)
+              : typeof value === "number"
+                ? kit.number(Number(value.toPrecision(4)))
+                : String(value),
+          ),
         ),
       ),
     );

@@ -147,6 +147,10 @@ input[type="range"]:focus-visible {
   outline-offset: -2px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .long,
 .steps {
   grid-column: 1 / -1;

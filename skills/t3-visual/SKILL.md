@@ -12,7 +12,7 @@ First name the one thing the reader pictures wrongly. Draw that, with their expe
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. It prints the path of `view.html` and writes `check.html` beside it, which lines up the start, both ends and every option at phone width.
 
-Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? Is every caption true, and does the last step say it is done? Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
+Preview both at once, `check.html` at width 1120. Read each state as the reader would. Does the view open on the step that surprises them, and does each option land on its own key step? Is every caption true, and does the last step say it is done? Clear every warning it prints. Fix the source, rebuild once, then `html_render` `view.html` with a title and its contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -24,7 +24,7 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `steps([frames], startIndex)` current frame, with play and back. When cases differ in length, give `({i})=>[frames]` of the other controls. Run the real algorithm, push a copy of its state each step.
 - `point(label, x, y, step)` `[x, y]`, dragged inside `plane({drag:[p]})`.
 - `ask(question, [options], rightIndex, why)` lets the reader commit before seeing. Gives the picked index or -1.
-- `again(label)` press count, for `random(count)` which returns a repeatable generator.
+- `again(label, ({i})=>i===2)` press count, for `random(count)` which returns a repeatable generator. The optional test hides it where chance plays no part.
 
 **Shapes** take `(options, w)`. Compose them freely. Colors are 1 to 6: 1 main, 2 contrast, 3 good, 5 wrong. Surprising is not wrong. Keep one color per thing.
 - `plot({x:[lo,hi], y:[lo,hi], lines:[{fn|points, label, color, dash}], dots:[[x,y,label,color,open]], areas:[{fn, base, from, to, label, color}], bars:[[x0,x1,height,color]], xLabel, yLabel})`
@@ -34,11 +34,11 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 - `tree({root:{label,note,color,kids:[…]} | heap:[…], marks:{index:color}})` null keeps a gap.
 - `memory({frames:[["main",{a:"@x",n:1}]], heap:{x:[1,2],y:{next:"@x"}}, titles:{x:"list"}, marks:{x:1,"main.a":2}})` `"@id"` draws an arrow.
 - `flow({nodes:[[id,label,detail]], edges:[[from,to,label]], active:[id,id]})` lights one connected route.
-- `modules({groups:[[folder,[[file,about,source]]]], edges:[[user,used,label,dashed]], routes:[[name,[file,file]]], marks:{file:color}, open:file})` numbers the files along a named route. A click shows a file's links and source.
+- `modules({groups:[[folder,[[file,about,source]]]], edges:[[user,used,label,dashed]], routes:[[name,[file,file]]], marks:{file:color}, open:file})` numbers the files along a named route, which must follow the edges. A click shows a file's links and source.
 - `tracks({x:[0,10], unit, rows:[[name,[[start,end,label,color]]]], at})` intervals on one clock.
 - `bars({items:[[label,value,color]], unit, share:true})` For parts, value is `[[name,amount,color]]`.
 - `crowd({groups:[[label,count,color]]})` one dot per case.
-- `code(source,[lines])`, `stats([[label,value]])` where a value may be a matrix `[[1,0],[0,1]]`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
+- `code(source,[lines])`, `stats([[label,value]])` rounds raw numbers itself and takes a matrix `[[1,0],[0,1]]`, `note(text)`, `legend([[label,color]])`, `split(w, w=>left, w=>right)` which stacks on phones, `pair(…)` which never does.
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 

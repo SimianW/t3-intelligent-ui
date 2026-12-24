@@ -73,6 +73,12 @@ requestAnimationFrame(() =>
       reset();
       if (radio) pick(radio);
       const label = radio ? radio.parentNode.textContent.trim() : "";
+      for (const button of app.querySelectorAll(".again:not([hidden]) button")) {
+        const before = outputs();
+        button.click();
+        if (outputs() === before)
+          problems.push(`${button.textContent}${label && ` (${label})`}: pressing it changes nothing`);
+      }
       const main = sliders[sliders.length - 1];
       if (!main) {
         if (radio && radio !== start.radios[groups.findIndex((g) => g.includes(radio))]) snap(label);

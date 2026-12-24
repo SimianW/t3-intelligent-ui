@@ -35,7 +35,7 @@ function plane(options, width) {
     points.map((p, i) => (i ? "L" : "M") + at(p).join(" ")).join("") +
     (close ? "z" : "");
 
-  const count = Math.max(2, w / 56);
+  const count = Math.max(4, w / 44);
   const step = kit.ticks(...x, count);
   const gap = step.length > 1 ? step[1] - step[0] : 1;
   const lines = (range) => {

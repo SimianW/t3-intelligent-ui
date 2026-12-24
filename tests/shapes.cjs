@@ -201,6 +201,7 @@ const mistakes = {
   'show({},(v,w)=>cells({values:[1],marks:[[4,1]]},w))': "outside the grid",
   'show({},(v,w)=>memory({frames:[["m",{a:"@x"}]],heap:{}},w))': "no entry in heap",
   'show({},(v,w)=>modules({groups:[["a",[["x"]]]],edges:[["x","y"]]},w))': "unknown file",
+  'show({},(v,w)=>modules({groups:[["a",[["x"],["y"]]]],edges:[],routes:[["R",["x","y"]]]},w))': "no edge links it",
   'show({},(v,w)=>plane({x:[1,0],y:[0,1]},w))': "min < max",
 };
 

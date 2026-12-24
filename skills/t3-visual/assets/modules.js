@@ -39,6 +39,15 @@ function modules(options, width) {
     name: String(name),
     files: list.map(find),
   }));
+  for (const { name, files: list } of routes)
+    list.forEach((file, i) => {
+      const linked = (a, b) =>
+        a === b || a.uses.some((e) => e.to === b) || b.uses.some((e) => e.to === a);
+      if (i && !list.slice(0, i).some((earlier) => linked(earlier, file)))
+        throw new Error(
+          `modules: route "${name}" reaches ${file.id}, but no edge links it to an earlier file`,
+        );
+    });
   const route = routes[state.value.route];
   const chosen = state.value.open == null ? null : find(state.value.open);
   const steps = new Map();
