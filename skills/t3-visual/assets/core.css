@@ -1066,3 +1066,19 @@ details[open] > summary {
   padding: 1px 8px;
   font: 12px var(--font-mono, ui-monospace, monospace);
 }
+
+.crowd-rows {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.crowd-rows > div {
+  display: grid;
+  align-items: center;
+}
+
+.crowd-rows svg {
+  display: block;
+  max-width: 100%;
+}

@@ -75,6 +75,34 @@ function crowd(options, width) {
     return { label: String(label), count, paint: color(c, "crowd: color") };
   });
   const total = groups.reduce((sum, g) => sum + g.count, 0);
+  if (options.rows && total) {
+    // One line per group, name first, so that equal colors stay apart and lines can be counted against each other.
+    const most = Math.max(...groups.map((g) => g.count));
+    const W = Math.max(160, Math.floor(width) || 0);
+    const names = Math.min(W * 0.5, Math.max(...groups.map((g) => kit.textWidth(g.label, "13px system-ui"))) + 12);
+    const step = Math.min(18, Math.max(6, (W - names - 44) / most));
+    const fits = Math.max(1, Math.floor((W - names - 44) / step));
+    return el(
+      "div",
+      { className: "crowd-rows", role: "img", "aria-label": options.aria || groups.map((g) => `${g.label}: ${g.count}`).join(", ") },
+      ...groups.map(({ label, count, paint }) => {
+        const high = Math.max(1, Math.ceil(count / fits));
+        const dots = svg("svg", { width: fits * step, height: high * step });
+        for (let i = 0; i < count; i++)
+          dots.append(
+            svg("circle", {
+              cx: ((i % fits) + 0.5) * step,
+              cy: (Math.floor(i / fits) + 0.5) * step,
+              r: step * 0.38,
+              fill: paint ?? "color-mix(in srgb, var(--ink) 22%, var(--paper))",
+            }),
+          );
+        const line = el("div", {}, el("span", {}, ...kit.flow(label)), dots, el("b", {}, number(count)));
+        line.style.gridTemplateColumns = `${names}px 1fr auto`;
+        return line;
+      }),
+    );
+  }
   if (!total || total > 2000) throw new RangeError("crowd: show 1 to 2000 cases");
   const W = Math.max(160, Math.floor(width) || 0);
   const pitch = Math.max(7, Math.min(20, Math.sqrt((W * Math.min(260, 60 + total)) / total)));

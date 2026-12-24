@@ -604,6 +604,14 @@ const cases = {
     const spot = await page.locator(".spot").first().boundingBox();
     assert(spot.y + spot.height <= box.y + box.height + 1, "the marks stay inside the control");
   },
+  async "a crowd can give every group its own line"(open) {
+    const page = await open(
+      `show({},(v,w)=>crowd({rows:true,groups:[["car at 1, opens 3",5,2],["car at 2, opens 3",10,1],["opens 2",15]]},w))`,
+    );
+    assert.deepEqual(await page.locator(".crowd-rows b").allTextContents(), ["5", "10", "15"]);
+    const dots = await page.locator(".crowd-rows svg").evaluateAll((all) => all.map((n) => n.childElementCount));
+    assert.deepEqual(dots, [5, 10, 15]);
+  },
 };
 
 async function sheet(browser) {
