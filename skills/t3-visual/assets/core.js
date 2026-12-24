@@ -508,6 +508,17 @@ const {
       }
     }
 
+    function dropRepeatedNames() {
+      const named = new Set(
+        [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
+      );
+      for (const legend of output.querySelectorAll(".legend")) {
+        for (const key of [...legend.children])
+          if (named.has(key.textContent)) key.remove();
+        if (!legend.childElementCount) legend.remove();
+      }
+    }
+
     function beside(items) {
       if (width < 560) return items;
       const out = [];
@@ -594,6 +605,7 @@ const {
           items.map((item) => (typeof item === "string" ? note(item) : item)),
         ),
       );
+      dropRepeatedNames();
       for (const run of mounted) run();
       if (held >= 0)
         output

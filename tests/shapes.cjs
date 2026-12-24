@@ -172,6 +172,14 @@ const cases = {
     });
     assert(worst < 0.01, String(worst));
   },
+  async "a legend skips names the plot already shows"(open) {
+    const page = await open(
+      `show({},(v,w)=>[plot({x:[0,1],y:[0,1],lines:[{fn:x=>x,label:"Line"}]},w),legend([["Line",1],["Dot",2]]),legend([["Line",1]])])`,
+    );
+    assert.equal(await page.getByText("Line", { exact: true }).count(), 1);
+    assert.equal(await page.getByText("Dot", { exact: true }).count(), 1);
+    assert.equal(await page.locator(".legend").count(), 1);
+  },
   async "a control hides where it does nothing"(open) {
     const page = await open(
       `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,

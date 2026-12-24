@@ -571,6 +571,7 @@ function plot(given, width) {
   ].filter((line) => line.label);
   if (named.length) {
     const legend = document.createElement("div");
+    legend.className = "plot-names";
     Object.assign(legend.style, {
       display: "flex",
       flexWrap: "wrap",
