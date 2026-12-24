@@ -99,7 +99,12 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     };
   }
 
-  const caption = ({ label, time }) => {
+  // Blocks one unit long repeat what the axis already says, so they carry only their name.
+  const steps = rows.every(([, list]) => list.every(([start, end, name]) => name && end - start <= 1));
+  const ticks = scale();
+  const marked = (time) => ticks.some((tick) => Math.abs(tick.time - time) < (hi - lo) / 1e6);
+  const caption = ({ label, time, brief }) => {
+    if (steps || brief) return [label];
     const value = document.createElement("span");
     value.style.color = "var(--dim)";
     value.style.display = "inline-block";
@@ -145,7 +150,9 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     const cut = at == null ? -1 : px(at);
     if (cut > from && cut < to)
       [from, to] = cut - from > to - cut ? [from, cut] : [cut, to];
-    item.captioned = textWidth(`${item.label} ${item.time}`) + 14 <= to - from;
+    const fitsIn = (text) => textWidth(text) + 14 <= to - from;
+    item.brief = Boolean(item.label) && marked(item.start) && marked(item.end) && fitsIn(item.label);
+    item.captioned = item.brief || fitsIn(steps ? item.label : `${item.label} ${item.time}`);
     if (item.captioned)
       node.append(
         box(
@@ -234,7 +241,6 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
   });
   root.setAttribute("role", "group");
   if (aria) root.setAttribute("aria-label", aria);
-  const ticks = scale();
   const axis = box({ position: "relative", height: "22px" });
   axis.setAttribute("aria-hidden", "true");
   for (const { text, left } of ticks)

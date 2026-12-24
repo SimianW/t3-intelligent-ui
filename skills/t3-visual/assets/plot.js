@@ -72,7 +72,14 @@ function plot(given, width) {
     return letters.slice(0, lo).join("").trimEnd() + "…";
   }
 
+  // Counts such as a stock have no halves, so their axis shows whole numbers only.
+  function counted(k) {
+    const points = [...lines.flatMap((line) => line.points ?? [[0.5, 0.5]]), ...dots];
+    return !areas.length && !bars.length && points.length > 0 && points.every((p) => p && Number.isInteger(p[k]));
+  }
+
   function scale(name, pixels, flip, gapFor) {
+    const whole = counted(name === "x" ? 0 : 1);
     const [lo, hi] = options[name] || [];
     const size = Math.max(Math.abs(lo), Math.abs(hi));
     if (
@@ -102,7 +109,7 @@ function plot(given, width) {
       if (!Number.isFinite(step))
         throw new Error("plot: scale exceeds numeric range");
       const gap = (step / span) * pixels;
-      if (gap < 32) continue;
+      if (gap < 32 || (whole && step < 1)) continue;
       const digits = Math.max(0, power - exponent);
       const ticks = [];
       const last = Math.floor(hi / step + 1e-9);
@@ -383,7 +390,14 @@ function plot(given, width) {
       ),
     );
 
-  const view = svg("svg", { x: left, y: top, width: plotW, height: plotH });
+  const EDGE = 3;
+  const view = svg("svg", {
+    x: left - EDGE,
+    y: top - EDGE,
+    width: plotW + 2 * EDGE,
+    height: plotH + 2 * EDGE,
+    viewBox: `${-EDGE} ${-EDGE} ${plotW + 2 * EDGE} ${plotH + 2 * EDGE}`,
+  });
   chart.append(view);
   for (const area of areas) {
     const [from, to] = [

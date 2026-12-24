@@ -5,6 +5,8 @@ function lanes(options) {
     throw new TypeError("lanes: give rows:[[name, [item, …], color], …]");
   const root = el("div", { className: "lanes" });
   root.setAttribute("role", "group");
+  const widest = Math.max(...rows.map(([name]) => kit.textWidth(name, "13px system-ui, sans-serif")));
+  root.style.setProperty("--name", `${Math.ceil(widest) + 4}px`);
   if (options.aria) root.setAttribute("aria-label", options.aria);
   for (const [name, items, paint] of rows) {
     if (!Array.isArray(items))

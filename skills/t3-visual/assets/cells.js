@@ -18,10 +18,14 @@ function cells(options, width) {
     ...rows.flat().map((v) => textWidth(text(v), FONT)),
     ...(colLabels ?? []).map((v) => textWidth(text(v), FONT)),
   );
+  const least = Math.max(30, Math.min(72, widest + 8));
+  const fits = Math.max(1, Math.floor((W - side - 2) / least));
+  if (count > fits && rows.length <= 3 && !options.path && !options.pick && !options.range)
+    return folded(options, rows, count, fits, W, side);
   const size = Math.max(
     26,
     Math.min(
-      options.size ?? Math.max(rows.length <= 2 && count <= 8 ? 60 : 44, widest + 16),
+      options.size ?? Math.max(rows.length <= 2 && count <= 8 && W > 500 ? 60 : 44, widest + 16),
       (W - side - 2) / count,
     ),
   );
@@ -250,4 +254,41 @@ function cells(options, width) {
   const box = kit.el("div", { className: "scroll" }, root);
   box.tabIndex = 0;
   return box;
+}
+
+// A long, flat table breaks into lines on a narrow screen, like text does.
+function folded(options, rows, count, fits, width, side) {
+  const lines = Math.ceil(count / fits);
+  const each = Math.ceil(count / lines);
+  const flat = Boolean(options.values);
+  const names = options.colLabels ?? (flat ? Array.from({ length: count }, (_, c) => c) : null);
+  const stack = kit.el("div", { className: "stack" });
+  for (let from = 0; from < count; from += each) {
+    const here = (c) => c >= from && c < from + each;
+    const marks = (options.marks ?? [])
+      .map((mark) => (flat ? [0, ...mark] : mark))
+      .filter(([, c]) => here(c))
+      .map(([r, c, paint]) => [r, c - from, paint]);
+    const at = Object.fromEntries(
+      Object.entries(options.at ?? {})
+        .map(([name, place]) => [name, Array.isArray(place) ? place[1] : place])
+        .filter(([, c]) => c != null && here(c))
+        .map(([name, c]) => [name, c - from]),
+    );
+    stack.append(
+      cells(
+        {
+          ...options,
+          values: undefined,
+          rows: rows.map((row) => Array.from({ length: Math.min(each, count - from) }, (_, c) => row[from + c])),
+          colLabels: names?.slice(from, from + each),
+          marks,
+          at,
+          size: Math.min(options.size ?? 60, (width - side - 2) / each),
+        },
+        width,
+      ),
+    );
+  }
+  return stack;
 }

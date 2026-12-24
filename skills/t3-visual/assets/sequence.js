@@ -38,7 +38,10 @@ function sequence(options, width) {
   const n = actors.length;
   const most = Math.min(150, (W - GUTTER) / n - 8);
   for (const actor of actors) {
-    actor.lines = wrap(actor.name, most - 14, BIG);
+    const whole = textWidth(actor.name, BIG);
+    const squeezed = whole > most - 14 && whole * 0.8 <= most - 8;
+    actor.font = squeezed ? Math.min(14, Math.floor((14 * (most - 8)) / whole)) : 14;
+    actor.lines = squeezed ? [actor.name] : wrap(actor.name, most - 14, BIG);
     actor.w = Math.max(44, Math.min(most, Math.max(...actor.lines.map((l) => textWidth(l, BIG))) + 18));
   }
   const left = GUTTER + actors[0].w / 2 + 2;
@@ -129,7 +132,7 @@ function sequence(options, width) {
       }),
       ...actor.lines.map((line, k) =>
         write(line, actor.x, headTall / 2 + (k - (actor.lines.length - 1) / 2) * 18, {
-          "font-size": 14,
+          "font-size": actor.font,
           "font-weight": 600,
         }),
       ),

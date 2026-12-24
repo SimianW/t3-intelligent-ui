@@ -173,6 +173,7 @@ function modules(options, width) {
   const chips = new Map();
   for (const group of ordered) {
     const box = el("div", { className: "module" }, el("b", {}, group.name));
+    if (narrow && group.files.length === 1) box.classList.add("half");
     if (!narrow) box.style.gridTemplateColumns = `repeat(${homes.get(group).across}, minmax(0, 1fr))`;
     for (const file of group.files) {
       const chip = el(

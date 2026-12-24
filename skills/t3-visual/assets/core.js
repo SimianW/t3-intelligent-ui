@@ -334,14 +334,18 @@ const {
       input.toggleAttribute("aria-invalid", Boolean(hint.textContent));
     };
     input.addEventListener("input", take);
-    return control(
+    const node =
       el(
         "div",
         { className: "control text" },
         el("label", { htmlFor: id }, String(label)),
         input,
         hint,
-      ),
+      );
+    const room = Math.max(8, Array.from(String(initial)).length + 1) * 8.5 + kit.textWidth(label, "13px system-ui") + 34;
+    node.style.flexBasis = `${Math.ceil(room)}px`;
+    return control(
+      node,
       () => value,
       (next) => {
         input.value = next;
@@ -475,7 +479,7 @@ const {
   }
 
   const codeWidth = (node) =>
-    64 +
+    50 +
     Math.max(
       ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
     );
@@ -521,9 +525,12 @@ const {
     const chosen = kit.keep(null);
     const now = scope.next;
     let weights = parts.map(({ share }) => share ?? 1);
-    if (parts.every(({ share }) => share == null)) {
+    if (new Set(weights).size === 1) {
       if (chosen.value?.width !== width) {
-        const options = count === 2 ? [[1, 1], [4, 5], [5, 4], [2, 3], [3, 2], [1, 2], [2, 1]] : [weights];
+        const options =
+          count === 2
+            ? [[1, 1], [4, 5], [5, 4], [2, 3], [3, 2], [1, 2], [2, 1]]
+            : [weights, ...weights.map((_, i) => weights.map((_, k) => (k === i ? 1.6 : 1)))];
         const ruler = el("div", { className: "ruler" });
         document.body.append(ruler);
         let best;
@@ -556,6 +563,14 @@ const {
     const widths = split(weights);
     board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
     board.append(...draw(widths));
+    // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
+    scope.mounted.push(() => {
+      for (const panel of board.children) {
+        const drawings = panel.querySelectorAll(":scope > svg");
+        if (drawings.length === 1 && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
+          drawings[0].classList.add("alone");
+      }
+    });
     return board;
   }
 

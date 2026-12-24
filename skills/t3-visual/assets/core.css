@@ -85,15 +85,13 @@ body {
 }
 
 .text {
-  flex: 1 1 240px;
-}
-
-.text input {
-  flex: 1 1 140px;
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .hint {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .ask {
@@ -300,8 +298,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 
 .text input {
+  min-width: 0;
   width: 100%;
-  max-width: 320px;
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--paper));
   border-radius: 7px;
@@ -430,7 +428,7 @@ button:focus-visible,
 
 .lanes > div {
   display: grid;
-  grid-template-columns: minmax(72px, 30%) minmax(0, 1fr);
+  grid-template-columns: min(var(--name), 46%) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
@@ -469,7 +467,7 @@ button:focus-visible,
   display: flex;
   flex-wrap: wrap;
   gap: 2px 16px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .legend > span {
@@ -534,20 +532,19 @@ button:focus-visible,
 
 .panel > h3 {
   margin: 0;
-  color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
-}
-
-.panel > h3 strong {
-  color: var(--ink);
 }
 
 .panel > svg {
   flex: none;
   max-width: 100%;
-  margin: auto;
+  margin-inline: auto;
+}
+
+.panel > .alone {
+  margin-block: auto;
 }
 
 .panel .stats {
@@ -590,7 +587,7 @@ button:focus-visible,
 
 .stats dt {
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stats dd {
@@ -620,7 +617,7 @@ button:focus-visible,
 .code mark {
   display: block;
   position: relative;
-  padding: 0 12px 0 44px;
+  padding: 0 10px 0 38px;
   counter-increment: line;
   color: inherit;
 }
@@ -630,7 +627,7 @@ button:focus-visible,
   content: counter(line);
   position: absolute;
   left: 0;
-  width: 32px;
+  width: 26px;
   color: var(--dim);
   text-align: right;
 }
@@ -698,6 +695,12 @@ button:focus-visible,
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 3px;
+}
+
+.bar-rest {
+  margin-top: 3px;
+  color: var(--dim);
+  font-size: 12px;
 }
 
 .bar-name b {
@@ -777,13 +780,21 @@ details[open] > summary {
 }
 
 .narrow .module-stack {
-  gap: 10px;
+  display: grid;
+  grid-auto-flow: dense;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .narrow .module {
-  flex: none;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.narrow .module.half {
+  grid-column: auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .module > b {
@@ -868,7 +879,7 @@ details[open] > summary {
 }
 
 .module .quiet > * {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 
 .ramp {
