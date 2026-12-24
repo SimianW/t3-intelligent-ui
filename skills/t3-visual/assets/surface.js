@@ -25,6 +25,9 @@ function surface(options, width) {
       ? `color-mix(in oklab, var(--c6) ${Math.round((1 - 2 * t) * 80 + 4)}%, var(--paper))`
       : `color-mix(in oklab, var(--c4) ${Math.round((2 * t - 1) * 80 + 4)}%, var(--paper))`;
   const level = (value) => Math.max(0, Math.min(1, (value - z[0]) / (z[1] - z[0])));
+  for (const { color: c } of options.paths ?? [])
+    if (c === 4 || c === 6)
+      throw new RangeError("surface: colors 4 and 6 show height, so paths take 1, 2, 3 or 5");
   const paths = (options.paths ?? []).map((path, i) => ({
     ...path,
     paint: path.color ? color(path.color, "surface: path color") : ["var(--c2)", "var(--c1)", "var(--c5)"][i % 3],

@@ -137,6 +137,12 @@ input[type="range"]::-moz-range-thumb {
   color: var(--ink);
 }
 
+.left .choice input:checked + span {
+  border-color: transparent;
+  background: none;
+  color: var(--dim);
+}
+
 input[type="range"]:focus-visible,
 .choice input:focus-visible + span {
   outline: 2px solid var(--c1);

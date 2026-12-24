@@ -418,6 +418,13 @@ const {
           const value = values[read()];
           if (value != null) write(value);
         });
+        // A preset looks chosen only while its slider still stands on it.
+        const slider = inputs[target].node.querySelector("input[type=range]");
+        if (new Set(values).size === values.length && !inputs[target].resolve)
+          inputs[target].node.addEventListener("input", () =>
+            node.classList.toggle("left", slider.valueAsNumber !== values[read()]),
+          );
+        node.addEventListener("input", () => node.classList.remove("left"));
       }
 
     const output = el("div", { className: "view" });
