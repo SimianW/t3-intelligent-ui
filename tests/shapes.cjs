@@ -59,6 +59,22 @@ const cases = {
     const page = await open('show({},()=>note("**跑飞**:x 没了,y 变大, `a, b` 与 m=1,3"))');
     assert.equal(await page.locator(".note").innerText(), "跑飞：x 没了，y 变大，a, b 与 m=1,3");
   },
+  async "each case keeps its own number of steps"(open) {
+    const page = await open(
+      `const F=[["a1","a2","a3","a4"],["b1","b2"]];show({m:choice("Case",["A","B"],0,{f:[2,0]}),f:steps(({m})=>F[m],2)},({f})=>note(f))`,
+    );
+    const seen = async () => [
+      await page.locator(".note").innerText(),
+      await page.locator("output").innerText(),
+    ];
+    assert.deepEqual(await seen(), ["a3", "3 / 4"]);
+    await page.getByText("B", { exact: true }).click();
+    assert.deepEqual(await seen(), ["b1", "1 / 2"]);
+    await page.getByRole("slider").press("End");
+    assert.deepEqual(await seen(), ["b2", "2 / 2"]);
+    await page.getByText("A", { exact: true }).click();
+    assert.deepEqual(await seen(), ["a3", "3 / 4"]);
+  },
   async "a point follows the pointer and the arrow keys"(open) {
     const page = await open(
       `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,

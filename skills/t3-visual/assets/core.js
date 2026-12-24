@@ -56,8 +56,8 @@ const {
       });
   }
 
-  function control(node, read, write) {
-    const result = { node, read, write };
+  function control(node, read, write, resolve) {
+    const result = { node, read, write, resolve };
     controls.add(result);
     return result;
   }
@@ -143,11 +143,14 @@ const {
       ),
     );
     group.setAttribute("aria-labelledby", name);
+    // Options too long for half a row take a whole one.
+    const long =
+      options.reduce((sum, o) => sum + kit.textWidth(o, "14px system-ui") + 26, 0) > 330;
     const chosen = () => inputs.findIndex((input) => input.checked);
     const result = control(
       el(
         "div",
-        { className: "control" },
+        { className: long ? "control long" : "control" },
         el("span", { id: name }, String(label)),
         group,
       ),
@@ -169,14 +172,20 @@ const {
   }
 
   // Walks through recorded frames. The view receives the current frame, or its
-  // index when only a count is given.
+  // index when only a count is given. A function of the other controls gives
+  // each case its own number of frames.
   function steps(frames, start = 0, label = "") {
     if (typeof start === "string") [start, label] = [0, start];
-    const list = Array.isArray(frames)
-      ? frames
-      : Array.from({ length: frames }, (_, index) => index);
-    if (!list.length) throw new TypeError("steps(frames) needs a frame");
-    const last = list.length - 1;
+    const read = (source) => {
+      const all = Array.isArray(source)
+        ? source
+        : Array.from({ length: source }, (_, index) => index);
+      if (!all.length) throw new TypeError("steps(frames) needs a frame");
+      return all;
+    };
+    const varies = typeof frames === "function";
+    let list = varies ? Array.from({ length: start + 1 }) : read(frames);
+    let last = list.length - 1;
     const input = el("input", { type: "range" });
     if (!Number.isInteger(start) || !(start in list))
       throw new RangeError(`steps: start must be an index from 0 to ${last}`);
@@ -239,9 +248,21 @@ const {
       () => list[Math.min(last, input.valueAsNumber)],
       (value) => {
         stop();
-        input.value = Math.min(last, value);
-        sync();
+        if (varies) input.max = Math.max(input.max, value);
+        else value = Math.min(last, value);
+        input.value = value;
+        if (!varies) sync();
       },
+      varies &&
+        ((values) => {
+          list = read(frames(values));
+          last = list.length - 1;
+          const now = Math.min(last, input.valueAsNumber);
+          input.max = Math.max(1, last);
+          input.value = now;
+          sync();
+          return list[now];
+        }),
     );
   }
 
@@ -455,6 +476,8 @@ const {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
       );
+      for (const [key, input] of entries)
+        if (input.resolve) values[key] = input.resolve(values);
       scope = { slots, next: 0, draw, mounted: [] };
       const { mounted } = scope;
       const items = [view(values, width)]
