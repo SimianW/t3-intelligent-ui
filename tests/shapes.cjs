@@ -1,0 +1,378 @@
+const { chromium } = require("playwright");
+const { spawnSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+function build(source) {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "../skills/t3-visual/scripts/build.mjs")],
+    { input: source, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  return pathToFileURL(result.stdout.trim()).href;
+}
+
+const cases = {
+  async "steps walk frames and keep to the ends"(open) {
+    const page = await open(
+      `show({f:steps([{v:"one"},{v:"two"},{v:"three"}])},({f})=>note(f.v))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    assert.equal(await text(), "one");
+    assert(await page.getByRole("button", { name: "Previous step" }).isDisabled());
+    await page.getByRole("button", { name: "Next step" }).click();
+    assert.equal(await text(), "two");
+    await page.getByRole("slider").press("End");
+    assert.equal(await text(), "three");
+    assert(await page.getByRole("button", { name: "Next step" }).isDisabled());
+    await page.getByRole("button", { name: "Play" }).click();
+    assert.equal(await text(), "one");
+    await page.getByText("three").waitFor({ timeout: 4000 });
+  },
+  async "steps can open in the middle"(open) {
+    const page = await open(`show({f:steps(["a","b","c"],1)},({f})=>note(f))`);
+    assert.equal(await page.locator(".note").innerText(), "b");
+    assert.equal(await page.locator("output").innerText(), "1 / 2");
+  },
+  async "a pair stays side by side"(open) {
+    const page = await open(`show({},(v,w)=>pair(w,()=>note("L"),()=>note("R")))`);
+    const [a, b] = await Promise.all(
+      ["L", "R"].map((t) => page.getByText(t, { exact: true }).boundingBox()),
+    );
+    assert(a.y === b.y && a.x < b.x);
+  },
+  async "an option lands on its own step"(open) {
+    const page = await open(
+      `show({m:choice("Case",["A","B"],0,{n:[2,4]}),n:range("n",0,5,1,2)},({m,n})=>note(m+"/"+n))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    await page.getByText("B", { exact: true }).click();
+    assert.equal(await text(), "1/4");
+    await page.getByRole("slider").press("Home");
+    assert.equal(await text(), "1/0");
+    await page.getByText("A", { exact: true }).click();
+    assert.equal(await text(), "0/2");
+  },
+  async "Chinese captions get full-width marks outside code"(open) {
+    const page = await open('show({},()=>note("**跑飞**:x 没了,y 变大, `a, b` 与 m=1,3"))');
+    assert.equal(await page.locator(".note").innerText(), "跑飞：x 没了，y 变大，a, b 与 m=1,3");
+  },
+  async "each case keeps its own number of steps"(open) {
+    const page = await open(
+      `const F=[["a1","a2","a3","a4"],["b1","b2"]];show({m:choice("Case",["A","B"],0,{f:[2,0]}),f:steps(({m})=>F[m],2)},({f})=>note(f))`,
+    );
+    const seen = async () => [
+      await page.locator(".note").innerText(),
+      await page.locator("output").innerText(),
+    ];
+    assert.deepEqual(await seen(), ["a3", "2 / 3"]);
+    await page.getByText("B", { exact: true }).click();
+    assert.deepEqual(await seen(), ["b1", "0 / 1"]);
+    await page.getByRole("slider").press("End");
+    assert.deepEqual(await seen(), ["b2", "1 / 1"]);
+    await page.getByText("A", { exact: true }).click();
+    assert.deepEqual(await seen(), ["a3", "2 / 3"]);
+  },
+  async "a plot without a range keeps every point inside"(open) {
+    const page = await open(
+      `show({n:range("n",1,20,1,20)},({n},w)=>{const p=[];let s=0;for(let k=1;k<=n;k++){s+=(-1)**(k+1)*1.5**k/k;p.push([k,s])}return plot({x:[0,20],lines:[{points:p}],dots:[p[n-1]]},w)})`,
+    );
+    const inside = () =>
+      page.evaluate(() => {
+        const box = document.querySelector("svg[role=img]").getBoundingClientRect();
+        const dot = document.querySelector("svg circle")?.getBoundingClientRect();
+        return Boolean(dot) && dot.top >= box.top && dot.bottom <= box.bottom;
+      });
+    assert(await inside());
+    await page.getByRole("slider").press("Home");
+    assert(await inside());
+  },
+  async "typed input keeps the last good value"(open) {
+    const page = await open(
+      `const list=s=>{const a=s.split(",").map(Number);if(a.some(Number.isNaN))throw Error("Type numbers");return a};show({m:choice("Preset",["One","Two"],0,{a:["1,2","3,4,5"]}),a:text("List","1,2",list)},({a},w)=>[cells({values:a},w),note(a.join("+"))])`,
+    );
+    const said = () => page.locator(".note").innerText();
+    const box = page.getByRole("textbox");
+    await box.fill("7,8,9");
+    assert.equal(await said(), "7+8+9");
+    await box.fill("7,x");
+    assert.equal(await said(), "7+8+9");
+    assert.equal(await page.locator(".hint").innerText(), "Type numbers");
+    await page.getByText("Two", { exact: true }).click();
+    assert.equal(await said(), "3+4+5");
+    assert.equal(await page.locator(".hint").innerText(), "");
+  },
+  async "a clicked cell is picked"(open) {
+    const page = await open(
+      `show({p:cell("Pick a cell",0,0)},({p},w)=>[cells({rows:[[1,2],[3,4]],marks:[[...p,1]],pick:p},w),note(p.join())])`,
+    );
+    const target = page.locator("svg [role=button]");
+    const box = await target.boundingBox();
+    await target.click({ position: { x: box.width * 0.75, y: box.height * 0.75 } });
+    assert.equal(await page.locator(".note").innerText(), "1,1");
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await page.locator(".note").innerText(), "0,1");
+  },
+  async "the shared list example shows both names on one list"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/shared-list.js", "utf8"));
+    const said = page.locator(".note").first();
+    assert.equal(await said.innerText(), "2 lands in the list that a already names.");
+    assert.equal(await said.locator("strong code").innerText(), "a");
+    await page.getByText("bag=None", { exact: true }).click();
+    assert.equal(await said.innerText(), "2 goes into a new list.");
+  },
+  async "the saddle example leaves only from off the ridge"(open) {
+    const page = await open(fs.readFileSync(__dirname + "/../examples/views/saddle.js", "utf8"));
+    const y = () => page.locator("dd").nth(1).innerText();
+    assert.equal(await y(), "1.145");
+    await page.getByText("(1, 0)", { exact: true }).click();
+    assert.equal(await y(), "0");
+  },
+  async "a waiting line lists its items in order"(open) {
+    const page = await open(
+      `show({m:choice("Case",["Full","Empty"])},({m})=>lanes({rows:[["Tasks",m?[]:["one",["two",2]],1]]}))`,
+    );
+    const line = page.getByRole("list", { name: "Tasks" });
+    assert.deepEqual(await line.getByRole("listitem").allInnerTexts(), ["one", "two"]);
+    const height = (await line.boundingBox()).height;
+    await page.getByText("Empty", { exact: true }).click();
+    assert.deepEqual(await line.getByRole("listitem").allInnerTexts(), ["–"]);
+    assert(Math.abs((await line.boundingBox()).height - height) < 1);
+  },
+  async "long code in one option keeps the layout of the next"(open) {
+    const page = await open(
+      `const S=["x = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12","x = 1"];show({m:choice("Case",["Long","Short"])},({m},w)=>split(w,()=>code(S[m]),()=>note("Beside")))`,
+    );
+    const below = async () =>
+      (await page.locator(".note").boundingBox()).y >
+      (await page.locator(".code").boundingBox()).y + 10;
+    const first = await below();
+    await page.getByText("Short", { exact: true }).click();
+    assert.equal(await below(), first);
+  },
+  async "the zero contour of a saddle runs straight through the middle"(open) {
+    const page = await open(
+      `show({},(v,w)=>surface({f:(x,y)=>x*x-y*y,x:[-1,1.33],y:[-1,1.33],levels:[0],aria:"Saddle"},w))`,
+    );
+    const worst = await page.evaluate(() => {
+      const map = document.querySelector('svg[aria-label$="contour lines"]');
+      const line = [...map.querySelectorAll("path")].find((p) => p.getAttribute("fill") === "none");
+      const box = line.getBBox();
+      const points = line.getAttribute("d").match(/[-\d.]+ [-\d.]+/g).map((p) => p.split(" ").map(Number));
+      return Math.max(
+        ...points.map(([px, py]) => {
+          const x = -1 + (2.33 * (px - box.x)) / box.width;
+          const y = 1.33 - (2.33 * (py - box.y)) / box.height;
+          return Math.abs(Math.abs(x) - Math.abs(y));
+        }),
+      );
+    });
+    assert(worst < 0.01, String(worst));
+  },
+  async "a legend skips names the plot already shows"(open) {
+    const page = await open(
+      `show({},(v,w)=>[plot({x:[0,1],y:[0,1],lines:[{fn:x=>x,label:"Line"}]},w),legend([["Line",1],["Dot",2]]),legend([["Line",1]])])`,
+    );
+    assert.equal(await page.getByText("Line", { exact: true }).count(), 1);
+    assert.equal(await page.getByText("Dot", { exact: true }).count(), 1);
+    assert.equal(await page.locator(".legend").count(), 1);
+  },
+  async "a control hides where it does nothing"(open) {
+    const page = await open(
+      `show({m:choice("Mode",["Fixed","Random"]),n:when(again("New"),({m})=>m===1)},({m,n})=>note(m+"/"+n))`,
+    );
+    const button = page.getByRole("button", { name: "New" });
+    assert.equal(await button.isVisible(), false);
+    await page.getByText("Random", { exact: true }).click();
+    await button.click();
+    assert.equal(await page.locator(".note").innerText(), "1/1");
+  },
+  async "a heading stays above its own figure"(open) {
+    const page = await open(
+      `show({},(v,w)=>[cells({values:[1,2]},w),note("Heading"),cells({values:[3,4]},w),note("After")])`,
+    );
+    const top = async (t) => (await page.getByText(t, { exact: true }).boundingBox()).y;
+    const [one, two] = await page.locator("svg[role=img]").all();
+    const [a, b] = [await one.boundingBox(), await two.boundingBox()];
+    assert((await top("Heading")) >= a.y + a.height && (await top("Heading")) < b.y);
+  },
+  async "a given range still holds the marked point"(open) {
+    const page = await open(
+      `show({},(v,w)=>plot({x:[0,10],y:[-4,4],lines:[{points:[[0,0],[9,30]]}],dots:[[9,30,"now"]]},w))`,
+    );
+    const box = await page.locator("svg[role=img]").boundingBox();
+    const dot = await page.locator("svg circle").boundingBox();
+    assert(dot.y >= box.y && dot.y + dot.height <= box.y + box.height);
+  },
+  async "a point follows the pointer and the arrow keys"(open) {
+    const page = await open(
+      `show({p:point("P",1,1,0.5)},({p},w)=>[plane({x:[-2,2],y:[-2,2],drag:[p]},w),note(p.join())])`,
+    );
+    const handle = page.locator("[data-grab]");
+    const box = await handle.boundingBox();
+    const marks = await page.locator("svg[role=img] text", { hasText: /^−1$/ }).all();
+    const [p, q] = await Promise.all(marks.map((m) => m.boundingBox()));
+    const [across, up] = p.y > q.y ? [p, q] : [q, p];
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(across.x + across.width / 2, up.y + up.height / 2, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await page.locator(".note").innerText(), "-1,-1");
+    await handle.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator(".note").innerText(), "0,-1");
+  },
+  async "a question withholds the outcome until answered"(open) {
+    const page = await open(
+      `show({q:ask("Which?",["A","B"],1,"Because")},({q})=>note(q<0?"hidden":"picked "+q))`,
+    );
+    assert.equal(await page.locator(".note").innerText(), "hidden");
+    await page.getByRole("button", { name: "A" }).click();
+    assert.equal(await page.locator(".note").innerText(), "picked 0");
+    assert((await page.getByRole("status").innerText()).includes("Because"));
+  },
+  async "a new sample changes and a redraw repeats"(open) {
+    const page = await open(
+      `show({n:again("New"),k:range("k",0,1)},({n})=>note(random(n)().toFixed(6)))`,
+    );
+    const text = () => page.locator(".note").innerText();
+    const first = await text();
+    await page.getByRole("slider").press("End");
+    assert.equal(await text(), first);
+    await page.getByRole("button", { name: "New" }).click();
+    assert.notEqual(await text(), first);
+  },
+  async "a heap keeps its gap and values keep their marks"(open) {
+    const page = await open(
+      `show({},(v,w)=>[tree({heap:[8,7,5,3,null,4],marks:{0:1}},w),cells({values:[4,5],at:{l:0,r:1},marks:[[1,2]]},w)])`,
+    );
+    const svg = page.locator("svg[role=img]");
+    assert.deepEqual(
+      (await svg.nth(0).locator("text[font-weight]").allTextContents()).filter(Boolean),
+      ["8", "7", "3", "5", "4"],
+    );
+    assert.equal(await svg.nth(0).locator("rect[stroke-dasharray]").count(), 1);
+    assert.deepEqual(await svg.nth(1).locator("text").allTextContents(), ["4", "5", "0", "1", "l", "r"]);
+  },
+  async "two names can share one object"(open) {
+    const page = await open(
+      `show({},(v,w)=>memory({frames:[["main",{a:"@x",b:"@x",c:3}]],heap:{x:[1,2]}},w))`,
+    );
+    assert.equal(await page.locator("svg circle").count(), 2);
+    assert.equal(await page.locator("svg path[fill=none]").count(), 2);
+  },
+  async "a file shows both directions of its links"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["app",[["a.js","entry"],["b.js","middle","const b = 1"],["c.js",""]]]],edges:[["a.js","b.js","calls"],["b.js","c.js"]]},w))`,
+    );
+    await page.getByRole("button", { name: /^b\.js/ }).click();
+    const links = await page.locator(".module-links").allInnerTexts();
+    assert(links[0].includes("c.js") && links[1].includes("a.js"));
+    assert((await page.locator("pre").innerText()).includes("const b = 1"));
+    await page.locator(".module-links button", { hasText: "a.js" }).click();
+    assert.equal(await page.locator(".chosen").innerText().then((t) => t.split("\n")[0]), "a.js");
+  },
+  async "a named route numbers its files"(open) {
+    const page = await open(
+      `show({},(v,w)=>modules({groups:[["app",[["a.js"],["b.js"],["c.js"]]]],edges:[["a.js","b.js"],["c.js","b.js"]],routes:[["Go",["a.js","b.js","c.js"]]]},w))`,
+    );
+    const go = page.getByRole("button", { name: "Go" });
+    assert.deepEqual(await page.locator(".module .on i").allTextContents(), ["1", "2", "3"]);
+    await go.click();
+    assert.equal(await page.locator(".module .on").count(), 0);
+  },
+  async "four values never leave one alone"(open) {
+    const page = await open(
+      `show({},()=>stats([["m",[[1,-1],[0,2]]],["b",2],["c",3],["d",4]]))`,
+    );
+    const tops = await page.locator(".stats > div").evaluateAll((all) =>
+      all.map((n) => n.offsetTop),
+    );
+    const last = tops.filter((top) => top === tops[3]).length;
+    assert(last === 4 || last === 2);
+    assert.deepEqual(await page.locator(".matrix > span").allTextContents(), ["1", "−1", "0", "2"]);
+  },
+  async "shares add up and dots match their counts"(open) {
+    const page = await open(
+      `show({},(v,w)=>[bars({items:[["All",[["x",1,1],["y",3,2]]]],share:true},w),crowd({groups:[["x",7,1],["y",13]]},w)])`,
+    );
+    assert.deepEqual(await page.locator(".bar span").allTextContents(), ["25%", "75%"]);
+    const dots = await page
+      .locator("svg[role=img] path")
+      .evaluateAll((paths) => paths.map((p) => p.getAttribute("d").split("M").length - 1));
+    assert.deepEqual(dots, [7, 13]);
+  },
+  async "a surface turns from the keyboard"(open) {
+    const page = await open(
+      `show({},(v,w)=>surface({f:(x,y)=>x*x-y*y,x:[-1,1],y:[-1,1],paths:[{points:[[1,0],[0,0]]}]},w))`,
+    );
+    const solid = page.locator("svg[tabindex]");
+    const before = await solid.innerHTML();
+    await solid.press("ArrowRight");
+    assert.notEqual(await solid.innerHTML(), before);
+  },
+};
+
+async function sheet(browser) {
+  const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
+  const view = build(
+    `show({m:choice("Mode",["A","B"]),n:range("n",0,3)},({m,n})=>note(["A","B"][m]+Math.min(n,2)))`,
+  );
+  await page.goto(view.replace("view.html", "check.html"));
+  await page.locator("#sheet").waitFor();
+  assert.deepEqual(await page.locator(".state .note").allTextContents(), ["A0", "A0", "A2", "B0", "B2"]);
+  const warning = await page.getByRole("alert").innerText();
+  assert(warning.includes("n (A): nothing changes at 3") && warning.includes("n (B)"));
+  await page.close();
+  console.log("the check sheet shows both ends and flags a dead position");
+}
+
+const mistakes = {
+  'show({},(v,w)=>cells({values:[1],marks:[[4,1]]},w))': "outside the grid",
+  'show({},(v,w)=>memory({frames:[["m",{a:"@x"}]],heap:{}},w))': "no entry in heap",
+  'show({},(v,w)=>modules({groups:[["a",[["x"]]]],edges:[["x","y"]]},w))': "unknown file",
+  'show({},(v,w)=>modules({groups:[["a",[["x"],["y"]]]],edges:[],routes:[["R",["x","y"]]]},w))': "no edge links it",
+  'show({},(v,w)=>plane({x:[1,0],y:[0,1]},w))': "min < max",
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 728]) {
+      for (const [name, run] of Object.entries(cases)) {
+        const page = await browser.newPage({ viewport: { width, height: 800 } });
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await run(async (source) => {
+          await page.goto(build(source));
+          return page;
+        });
+        assert.equal(await page.getByRole("alert").count(), 0);
+        assert(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          name,
+        );
+        assert.deepEqual(errors, []);
+        await page.close();
+        console.log(width, name);
+      }
+    }
+    await sheet(browser);
+    for (const [source, message] of Object.entries(mistakes)) {
+      const page = await browser.newPage();
+      await page.goto(build(source));
+      assert((await page.getByRole("alert").innerText()).includes(message), message);
+      await page.close();
+    }
+    console.log("mistakes are explained");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -39,9 +39,27 @@ Open the printed file locally. In T3 Code, the agent passes that path to `html_p
 | [Secant and tangent](examples/views/secant.js) | Move through zero. The secant disappears while the limiting slope remains. |
 | [Overlapping requests](examples/views/overlap.js) | Move B across the write time. Switch to a shared promise. |
 | [Cache lookup](examples/views/cache.js) | Trace an early return or a database read and follow the highlighted source lines. |
+| [Shared default list](examples/views/shared-list.js) | Step to the moment a second call changes the first result. Switch the default to `None`. |
+| [Saddle point](examples/views/saddle.js) | Follow gradient descent off a ridge. Start exactly on the ridge and it stays. |
 | [Build and display](examples/views/build.js) | Follow a view through assembly, display and interaction. |
 
 ![Two database reads on the same time scale](docs/overlap.png)
+
+## Shapes and controls
+
+A view combines small parts. There is no template per subject, and only the parts a view uses are bundled into it.
+
+| Part | Good for |
+| --- | --- |
+| `plot`, `plane`, `surface` | Curves and areas, vectors and matrices, functions of two variables with paths on them |
+| `cells`, `tree`, `memory`, `code` | Arrays and tables, heaps and trees, names pointing at objects, the line that runs |
+| `flow`, `modules`, `tracks`, `lanes` | One path through a process, files and the routes between them, overlapping intervals, queues |
+| `bars`, `crowd`, `stats` | Comparisons, shares and counts of cases |
+| `range`, `choice`, `steps`, `point`, `text`, `cell`, `ask`, `again` | Sliders, presets, step-by-step replay, dragging, typed input, picking a cell, predicting, resampling |
+
+![Gradient descent sliding off a saddle](docs/saddle.png)
+
+The builder also writes `check.html` beside the view. It lines up the start, both ends and every option at phone width, prints the caption of every step, and warns about controls that change nothing. The agent reads it before showing the view.
 
 ## How it works
 
@@ -64,6 +82,7 @@ npm install --no-save --no-package-lock playwright@1.65.0
 npx playwright install chromium
 node tests/check.cjs
 node tests/views.cjs
+node tests/shapes.cjs
 ```
 
 The checks exercise the examples in Chromium at phone and desktop widths in light and dark themes. They verify observable output including a discontinuity, an undefined slope, cache timing, code highlights, and literal markup in labels. Live model decisions and T3 delivery require separate checks.
