@@ -15,9 +15,11 @@ cp -R skills/t3-visual skills/t3-photos ~/.agents/skills/
 
 If you already manage skills in a shared repository, use its normal update process instead of overwriting a customized copy. For Claude Code, use `~/.claude/skills`. Open a new conversation in T3 Code.
 
-The agent can choose the skill from its description. For hosts that only list names, add this optional guidance to your agent instructions, adjusting the path to match the installation.
+The agent can choose a skill from its description. To make it reach for them more reliably, or for hosts that only list names, add this optional guidance to your agent instructions. Adjust the paths to match the installation.
 
-> In T3 Code, use `~/.agents/skills/t3-visual/SKILL.md` when an explanation asks the reader to trace a path, track interacting parts or imagine what changes. Show that relationship inline without waiting to be asked. Skip it for quick answers, routine edits and text-only requests.
+> In T3 Code, before explaining why or how something behaves, check what the reader must replay in their head: steps, changing state, shape, timing, proportions or links between files. If there is anything to replay, follow `~/.agents/skills/t3-visual/SKILL.md` and show it inline unasked. A table of steps or states in your draft is a sure sign. Skip it for facts, commands, edits, one-line answers and text-only requests.
+>
+> When the answer names real things the reader would recognize or compare by sight (breeds, plants, dishes, places, artworks, products), follow `~/.agents/skills/t3-photos/SKILL.md` and show photos unasked.
 
 Try asking “Why does the slope through two points tell me the slope at one point as they approach each other?” You can also request `$t3-visual` explicitly in Codex. Models vary in when they choose a visual.
 
