@@ -132,6 +132,7 @@ function network(options, width) {
     }
   } else {
     let spots;
+    let upright = false;
     if (place)
       spots = nodes.map((node) => {
         const spot = place[node.id];
@@ -145,10 +146,25 @@ function network(options, width) {
       if (!memo.has(key)) memo.set(key, spread());
       spots = memo.get(key);
     }
+    // On a phone, words on a level edge need room between its nodes. If they lack it, turn the graph upright.
+    if (W < 480) {
+      const across = Math.max(...spots.map((s) => s[0])) - Math.min(...spots.map((s) => s[0]));
+      const down = Math.max(...spots.map((s) => s[1])) - Math.min(...spots.map((s) => s[1]));
+      const unit = Math.min(150, (W - widest - 12) / (across || 1));
+      const squeezed = edges.some(({ a, b, label }) => {
+        const [p, q] = [spots[size.get(a)], spots[size.get(b)]];
+        const flat = Math.abs(p[1] - q[1]) < 0.3 * Math.abs(p[0] - q[0]);
+        return label && flat && Math.abs(p[0] - q[0]) * unit < (a.w + b.w) / 2 + textWidth(label, SMALL) + 16;
+      });
+      if (squeezed && down < across) {
+        spots = spots.map(([x, y]) => [y, x]);
+        upright = true;
+      }
+    }
     const low = [0, 1].map((axis) => Math.min(...spots.map((s) => s[axis])));
     const span = [0, 1].map((axis) => Math.max(...spots.map((s) => s[axis])) - low[axis]);
     const stretch = span[0] ? Math.min(place ? 150 : 140, (W - widest - 12) / span[0]) : 0;
-    const rise = Math.min(place ? 92 : 104, Math.max(76, stretch || 92));
+    const rise = upright ? 66 : Math.min(place ? 92 : 104, Math.max(76, stretch || 92));
     nodes.forEach((node, i) => {
       node.x = (spots[i][0] - low[0]) * stretch + widest / 2 + 4;
       node.y = (spots[i][1] - low[1]) * rise;
@@ -212,7 +228,9 @@ function network(options, width) {
   const crowding = (box) => {
     let price = Math.max(0, 2 - box[0], box[2] - W + 2) * 40;
     for (const other of taken) price += 2 * clash(box, other);
-    for (const p of inks) if (inside(p, box)) price += 20;
+    // Lines and arrowheads have width, so touching the edge of the words counts too.
+    const near = [box[0] - 5, box[1] - 4, box[2] + 5, box[3] + 4];
+    for (const p of inks) price += inside(p, box) ? 20 : inside(p, near) ? 9 : 0;
     return price;
   };
   const cheapest = (list) => list.reduce((best, next) => (next.price < best.price ? next : best));
@@ -276,6 +294,10 @@ function network(options, width) {
         [0, under, `↑ ${name}`],
         [-node.w / 2 - wide - 3, 0, `${name} →`],
         [node.w / 2 + wide + 3, 0, `← ${name}`],
+        [node.w / 2 + wide * 0.5, -H / 2 - 12, `↙ ${name}`],
+        [-node.w / 2 - wide * 0.5, -H / 2 - 12, `${name} ↘`],
+        [node.w / 2 + wide * 0.5, under, `↖ ${name}`],
+        [-node.w / 2 - wide * 0.5, under, `${name} ↗`],
       ].map(([dx, dy, words], i) => {
         const [x, y] = [node.x + dx, node.y + dy];
         const box = [x - wide, y - 8, x + wide, y + 8];
@@ -330,6 +352,7 @@ function network(options, width) {
     "font-family": "system-ui, sans-serif",
   });
   chart.style.display = "block";
+  chart.dataset.graph = "";
   chart.style.margin = "0 auto";
   const quiet = "color-mix(in srgb, var(--ink) 55%, var(--paper))";
   for (const { points, paint, dash } of [...edges].sort((a, b) => Boolean(a.paint) - Boolean(b.paint))) {
@@ -410,6 +433,12 @@ function network(options, width) {
       ),
     );
   if (w <= W + 0.5) return chart;
+  // Labels at the rim can push a drawing past its room. Shrink it a little before asking for a scroll.
+  if (w * 0.74 <= W) {
+    chart.setAttribute("width", W);
+    chart.setAttribute("height", (h * W) / w);
+    return chart;
+  }
   const box = kit.el("div", { className: "scroll" }, chart);
   box.tabIndex = 0;
   return box;

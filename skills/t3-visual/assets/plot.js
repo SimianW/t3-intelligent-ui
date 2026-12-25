@@ -1,3 +1,12 @@
+// Leaves out the far ends of a curve only when it shoots off there, as it does beside a pole.
+function settled(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const cut = Math.floor(sorted.length * 0.03);
+  const inner = sorted.slice(cut, sorted.length - cut);
+  const span = (list) => list.at(-1) - list[0];
+  return span(sorted) > 1.7 * span(inner) ? inner : sorted;
+}
+
 function fitted(options) {
   const [lo, hi] = options.x ?? [];
   const near = (at) => at >= lo && at <= hi;
@@ -7,7 +16,7 @@ function fitted(options) {
     if (line.points)
       for (const p of line.points) if (p && near(p[0])) exact.push(p[1]);
     if (line.fn)
-      for (let i = 0; i <= 200; i++) curves.push(line.fn(lo + ((hi - lo) * i) / 200));
+      curves.push(...settled(Array.from({ length: 201 }, (_, i) => line.fn(lo + ((hi - lo) * i) / 200))));
   }
   for (const [at, value] of options.dots ?? []) if (near(at)) exact.push(value);
   for (const bar of options.bars ?? []) exact.push(0, bar[2]);
@@ -15,12 +24,7 @@ function fitted(options) {
     if (typeof area.base !== "function") exact.push(area.base ?? 0);
     if (typeof area.fn === "number") exact.push(area.fn);
   }
-  const sorted = curves.filter(Number.isFinite).sort((a, b) => a - b);
-  const cut = Math.floor(sorted.length * 0.03);
-  const values = [
-    ...exact.filter(Number.isFinite),
-    ...sorted.slice(cut, sorted.length - cut),
-  ];
+  const values = [...exact.filter(Number.isFinite), ...curves];
   if (!values.length) return [-1, 1];
   const [low, high] = [Math.min(...values), Math.max(...values)];
   const room = (high - low || Math.abs(high) || 1) * 0.08;
@@ -72,7 +76,14 @@ function plot(given, width) {
     return letters.slice(0, lo).join("").trimEnd() + "…";
   }
 
+  // Counts such as a stock have no halves, so their axis shows whole numbers only.
+  function counted(k) {
+    const points = [...lines.flatMap((line) => line.points ?? [[0.5, 0.5]]), ...dots];
+    return !areas.length && !bars.length && points.length > 0 && points.every((p) => p && Number.isInteger(p[k]));
+  }
+
   function scale(name, pixels, flip, gapFor) {
+    const whole = counted(name === "x" ? 0 : 1);
     const [lo, hi] = options[name] || [];
     const size = Math.max(Math.abs(lo), Math.abs(hi));
     if (
@@ -102,7 +113,7 @@ function plot(given, width) {
       if (!Number.isFinite(step))
         throw new Error("plot: scale exceeds numeric range");
       const gap = (step / span) * pixels;
-      if (gap < 32) continue;
+      if (gap < 32 || (whole && step < 1)) continue;
       const digits = Math.max(0, power - exponent);
       const ticks = [];
       const last = Math.floor(hi / step + 1e-9);
@@ -125,7 +136,7 @@ function plot(given, width) {
     160,
     Math.floor(width ?? document.getElementById("app")?.clientWidth) || 0,
   );
-  const H = Math.max(120, options.height || 240);
+  const H = Math.max(120, options.height || kit.tall || 240);
   const top = yLabel ? 26 : 8;
   const plotH = H - top - (xLabel ? 44 : 24);
   const y = scale("y", plotH, true, () => 32);
@@ -282,8 +293,11 @@ function plot(given, width) {
     return runs;
   }
 
+  const stairs = (points) =>
+    points.flatMap((p, i) => (i ? [[p[0], points[i - 1][1]], p] : [p]));
   const styled = lines.map((line, i) => ({
     ...line,
+    ...(line.step && line.points ? { points: stairs(line.points) } : {}),
     stroke: color(line.color ?? (i % 6) + 1),
   }));
   const edges = dots.filter(
@@ -380,7 +394,14 @@ function plot(given, width) {
       ),
     );
 
-  const view = svg("svg", { x: left, y: top, width: plotW, height: plotH });
+  const EDGE = 3;
+  const view = svg("svg", {
+    x: left - EDGE,
+    y: top - EDGE,
+    width: plotW + 2 * EDGE,
+    height: plotH + 2 * EDGE,
+    viewBox: `${-EDGE} ${-EDGE} ${plotW + 2 * EDGE} ${plotH + 2 * EDGE}`,
+  });
   chart.append(view);
   for (const area of areas) {
     const [from, to] = [
@@ -402,7 +423,7 @@ function plot(given, width) {
       svg("path", {
         d: "M" + outline.join("L") + "z",
         fill: color(area.color ?? 1),
-        "fill-opacity": 0.2,
+        "fill-opacity": 0.24,
       }),
     );
   }
@@ -560,6 +581,13 @@ function plot(given, width) {
   }
 
   const root = document.createElement("div");
+  root.className = "plot";
+  // How much of the width no line has reached yet, for the check sheet.
+  const [start, finish] = options.x;
+  const reach = (options.lines ?? []).map(({ points }) =>
+    points ? Math.max(start, ...points.map((p) => p?.[0]).filter(Number.isFinite)) : finish,
+  );
+  if (reach.length) root.dataset.blank = ((finish - Math.max(...reach)) / (finish - start)).toFixed(2);
   const named = [
     ...styled,
     ...areas.map((area) => ({ ...area, block: true, stroke: color(area.color ?? 1) })),
@@ -569,7 +597,9 @@ function plot(given, width) {
       stroke: color(c ?? 1),
     })),
   ].filter((line) => line.label);
-  if (named.length) {
+  // One line named like its axis needs no key.
+  const plain = named.length === 1 && String(options.yLabel ?? "").startsWith(named[0].label);
+  if (named.length && !plain) {
     const legend = document.createElement("div");
     legend.className = "plot-names";
     Object.assign(legend.style, {

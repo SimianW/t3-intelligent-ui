@@ -1,7 +1,6 @@
 function tracks({ x, unit = "", rows, at, aria }, width) {
   const FONT = "12px system-ui, sans-serif";
   const PAD = 8;
-  const LANE = 24;
   const [lo, hi] = x ?? [];
   if (![lo, hi, hi - lo].every(Number.isFinite) || lo >= hi)
     throw new RangeError("tracks: x must be [min, max] with min < max");
@@ -19,7 +18,7 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     String(
       Number.isSafeInteger(value) ? value : Number(value.toPrecision(15)),
     ).replaceAll("-", "−");
-  const withUnit = (text) => (unit ? `${text}\u00a0${unit}` : text);
+  const withUnit = (text) => (unit.trim() ? `${text}\u00a0${unit.trim()}` : text);
 
   function box(style, ...children) {
     const node = document.createElement("div");
@@ -40,6 +39,8 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     });
   }
 
+  const counted = [lo, hi, ...rows.flatMap(([, list]) => list.flatMap(([start, end]) => [start, end]))].every(Number.isInteger);
+
   function scale() {
     const place = (time, last) => {
       const text = last ? withUnit(number(time)) : number(time);
@@ -53,7 +54,7 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       const exponent = Math.floor(k / 3);
       const step = [1, 2, 5][k - 3 * exponent] * 10 ** exponent;
       if (!Number.isFinite(step)) return [place(lo), place(hi, true)];
-      if ((step / (hi - lo)) * W < 44) continue;
+      if ((step / (hi - lo)) * W < 44 || (step < 1 && counted)) continue;
       const first = Math.ceil(lo / step - 1e-9);
       const last = Math.floor(hi / step + 1e-9);
       if (last <= first) return [place(lo), place(hi, true)];
@@ -99,7 +100,19 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
     };
   }
 
-  const caption = ({ label, time }) => {
+  // On a phone a name may need two lines to stay inside its block.
+  const roomOf = ([start, end]) => px(clamp(end, lo, hi)) - px(clamp(start, lo, hi));
+  const doubled = (item, name = String(item[2] ?? "")) => {
+    const need = textWidth(name) * 0.92;
+    return need + 4 > roomOf(item) && need <= 1.7 * (roomOf(item) - 4);
+  };
+  const LANE = rows.some(([, list]) => list.some((item) => doubled(item))) ? 38 : 24;
+  // Blocks one unit long repeat what the axis already says, so they carry only their name.
+  const steps = rows.every(([, list]) => list.every(([start, end, name]) => name && end - start <= 1));
+  const ticks = scale();
+  const marked = (time) => ticks.some((tick) => Math.abs(tick.time - time) < (hi - lo) / 1e6);
+  const caption = ({ label, time, brief }) => {
+    if (steps || brief) return [label];
     const value = document.createElement("span");
     value.style.color = "var(--dim)";
     value.style.display = "inline-block";
@@ -136,23 +149,37 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       left: `${item.from}px`,
       top: `${top}px`,
       width: `${item.to - item.from}px`,
-      height: "20px",
+      height: `${LANE - 4}px`,
       whiteSpace: "nowrap",
     });
+    // The line sits between two blocks. In a step-by-step chart, show which one it has just finished.
+    if (steps && at != null) {
+      if (item.end === at || (item.start < at && item.end > at))
+        Object.assign(node.style, { boxShadow: `0 0 0 1.5px ${item.stroke}`, fontWeight: "600" });
+      else if (item.start >= at) node.style.opacity = 0.5;
+    }
     if (item.start < lo) node.style.borderLeftStyle = "dashed";
     if (item.end > hi) node.style.borderRightStyle = "dashed";
     let [from, to] = [item.from, item.to];
     const cut = at == null ? -1 : px(at);
     if (cut > from && cut < to)
       [from, to] = cut - from > to - cut ? [from, cut] : [cut, to];
-    item.captioned = textWidth(`${item.label} ${item.time}`) + 14 <= to - from;
+    const fitsIn = (text) => textWidth(text) + (from === cut ? 18 : 14) <= to - from;
+    const short = Boolean(item.label) && (steps || (marked(item.start) && marked(item.end)));
+    // A tight block takes a slightly smaller name before the name has to move below the bar.
+    const tight = short && !fitsIn(item.label) && textWidth(item.label) * 0.92 + 4 <= to - from;
+    const two = LANE > 24 && doubled([item.start, item.end, item.label]);
+    item.brief = two || (short && (tight || fitsIn(item.label)));
+    item.captioned = item.brief || fitsIn(steps ? item.label : `${item.label} ${item.time}`);
     if (item.captioned)
       node.append(
         box(
           {
             position: "absolute",
-            left: `${from - item.from + 5}px`,
-            lineHeight: "18px",
+            left: `${from - item.from + (tight || two ? 1 : from === cut ? 9 : 5)}px`,
+            lineHeight: LANE > 24 && !two ? "32px" : two ? "15px" : "18px",
+            ...(tight || two ? { fontSize: "11px" } : {}),
+            ...(two ? { width: `${item.to - item.from - 4}px`, left: "1px", whiteSpace: "normal", textAlign: "center" } : {}),
           },
           ...caption(item),
         ),
@@ -219,7 +246,19 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
       title,
       track,
       ...(keys.length
-        ? [box({ display: "flex", flexWrap: "wrap", gap: "2px 12px" }, ...keys)]
+        ? [
+            box(
+              {
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "2px 12px",
+                ...(keys.length === 1
+                  ? { marginLeft: `${Math.min(items.find((item) => !item.captioned).from, W - 120)}px` }
+                  : {}),
+              },
+              ...keys,
+            ),
+          ]
         : []),
     );
   }
@@ -234,7 +273,6 @@ function tracks({ x, unit = "", rows, at, aria }, width) {
   });
   root.setAttribute("role", "group");
   if (aria) root.setAttribute("aria-label", aria);
-  const ticks = scale();
   const axis = box({ position: "relative", height: "22px" });
   axis.setAttribute("aria-hidden", "true");
   for (const { text, left } of ticks)

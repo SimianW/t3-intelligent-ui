@@ -47,7 +47,8 @@ function tree(options, width) {
 
   const GAP = 12;
   function layout(node) {
-    if (!node) return { l: [-9], r: [9] };
+    // A missing node keeps its place, so two versions of one heap line up.
+    if (!node) return options.heap ? { l: [-17], r: [17] } : { l: [-9], r: [9] };
     const parts = node.kids.map(layout);
     let outline = null;
     const spots = [];

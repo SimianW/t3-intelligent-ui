@@ -12,6 +12,7 @@ const {
   random,
   split,
   pair,
+  panels,
   legend,
   note,
   stats,
@@ -45,8 +46,31 @@ const {
       .join("");
   }
 
+  // Chinese has no spaces, so browsers may break inside a word. Mark the places between words instead.
+  const reader = globalThis.Intl?.Segmenter && new Intl.Segmenter("zh", { granularity: "word" });
+  function words(text) {
+    if (!reader || !/[\u3400-\u9fff]/.test(text)) return [text];
+    const parts = [];
+    for (const { segment } of reader.segment(text)) {
+      const last = parts.at(-1) ?? "";
+      const joins =
+        !parts.length ||
+        /^[\s，。、；：！？）」』”’%.,:;!?)\]]/.test(segment) ||
+        /[（「『“‘(\[]$/.test(last) ||
+        // Keep a number with its unit and short latin runs whole.
+        (/[\dA-Za-z.,+−-]$/.test(last) && /^[\dA-Za-z.,%_]/.test(segment)) ||
+        (/\d\s?$/.test(last) && /^[\u3400-\u9fff]/.test(segment) && segment.length <= 2) ||
+        // The dictionary misses some words and returns them letter by letter.
+        (/^[\u3400-\u9fff]$/.test(last) && /^[\u3400-\u9fff]{1,3}$/.test(segment));
+      if (joins) parts[Math.max(0, parts.length - 1)] = last + segment;
+      else parts.push(segment);
+    }
+    return parts;
+  }
+  const flow = (text) => words(text).flatMap((part, i) => (i ? [document.createElement("wbr"), part] : [part]));
+
   function rich(text) {
-    return emphasis(widenChineseMarks(String(text)));
+    return emphasis(widenChineseMarks(String(text).replace(/\n\s*\n/g, "\n")));
   }
 
   function emphasis(text) {
@@ -57,8 +81,9 @@ const {
         if (/^\*\*[^*]+\*\*$/.test(part))
           return el("strong", {}, ...emphasis(part.slice(2, -2)));
         if (/^`[^`]+`$/.test(part)) return el("code", {}, part.slice(1, -1));
-        return part;
-      });
+        return flow(part);
+      })
+      .flat();
   }
 
   function control(node, read, write, resolve) {
@@ -72,7 +97,7 @@ const {
     return Math.max(0, (mantissa.split(".")[1] ?? "").length - exponent);
   }
 
-  function range(label, min, max, step = 1, initial = min) {
+  function range(label, min, max, step = 1, initial = min, marks = []) {
     if (
       ![min, max, step, initial].every(Number.isFinite) ||
       min >= max ||
@@ -83,11 +108,14 @@ const {
       throw new RangeError(
         `range("${label}") needs finite numbers with min < max, step > 0 and initial between min and max`,
       );
+    if (!Array.isArray(marks) || !marks.every((at) => at >= min && at <= max && Math.abs((at - min) / step - Math.round((at - min) / step)) < 1e-6))
+      throw new RangeError(`range("${label}") marks must be values the slider can stop at`);
     const id = `control-${++nextId}`;
     const digits = Math.max(decimals(min), decimals(step));
     const input = el("input", { type: "range", id });
     Object.assign(input, { min, max, step, value: initial });
     const output = el("output", { htmlFor: id });
+    const track = rail(input);
     const nudge = (name, path, by) => {
       const button = el("button", { type: "button" }, icon(path));
       button.setAttribute("aria-label", `${name}: ${label}`);
@@ -97,27 +125,38 @@ const {
       });
       return button;
     };
-    const less = nudge("Less", "M10 3v10L4 8z", -1);
-    const more = nudge("More", "M6 3v10l6-5z", 1);
+    const less = nudge("Less", "M4 7.25h8v1.5H4z", -1);
+    const more = nudge("More", "M7.25 4h1.5v3.25H12v1.5H8.75V12h-1.5V8.75H4v-1.5h3.25z", 1);
+    // Values the reply speaks of stand under the line, one press away.
+    const spots = marks.map((value) => {
+      const name = String(Number(value.toFixed(digits))).replace("-", "−");
+      const spot = el("button", { type: "button", className: "spot" }, name);
+      spot.setAttribute("aria-label", `${label}: ${name}`);
+      spot.style.setProperty("--stop", (value - min) / (max - min));
+      spot.addEventListener("click", () => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      return spot;
+    });
+    track.node.append(...spots);
     const sync = () => {
       const value = input.valueAsNumber;
+      spots.forEach((spot, i) => spot.classList.toggle("on", Math.abs(marks[i] - value) < step / 2));
       output.value = value.toFixed(digits);
       less.disabled = value <= min;
       more.disabled = value + step > max + step / 1e6;
-      input.style.setProperty(
-        "--filled",
-        `${((value - min) / (max - min)) * 100}%`,
-      );
+      track.fill((value - min) / (max - min));
     };
     input.addEventListener("input", sync);
     sync();
     return control(
       el(
         "div",
-        { className: "control range" },
-        el("label", { htmlFor: id }, String(label)),
-        output,
-        el("div", {}, less, input, more),
+        { className: marks.length ? "control range spotted" : "control range", style: roomFor(label, 220) },
+        el("label", { htmlFor: id }, ...flow(String(label))),
+        track.node,
+        el("div", { className: "nudge" }, less, output, more),
       ),
       () => input.valueAsNumber,
       (value) => {
@@ -125,6 +164,28 @@ const {
         sync();
       },
     );
+  }
+
+  // A long name takes a wider share of the row instead of squeezing its slider.
+  const roomFor = (label, track) =>
+    `--basis: ${Math.ceil(Math.min(300, kit.textWidth(label, "13px system-ui")) + track)}px`;
+
+  // A slider drawn as a line with a knob. Dots mark the stops while there are few enough to aim at.
+  function rail(input) {
+    const node = el("span", { className: "rail" }, input);
+    return {
+      node,
+      fill: (part) => node.style.setProperty("--at", part),
+      stops(count) {
+        node.querySelectorAll("i").forEach((dot) => dot.remove());
+        if (count < 2 || count > 24) return;
+        for (let i = 0; i <= count; i++) {
+          const dot = el("i");
+          dot.style.setProperty("--stop", i / count);
+          input.before(dot);
+        }
+      },
+    };
   }
 
   function choice(label, options, initial = 0, land = {}) {
@@ -191,6 +252,7 @@ const {
     Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: start });
     input.setAttribute("aria-label", label || "Step");
     const output = el("output", {});
+    const track = rail(input);
     let timer = 0;
     const button = (name, path, run) => {
       const node = el("button", { type: "button" }, icon(path));
@@ -208,11 +270,11 @@ const {
       play.replaceChildren(icon("M4 2.5v11l9-5.5z"));
       play.setAttribute("aria-label", "Play");
     };
-    const back = button("Previous step", "M12 3v10L6 8zM3 3h2v10H3z", () => {
+    const back = button("Previous step", "M12 3.5v9L5.5 8zM3.5 3.5H5v9H3.5z", () => {
       stop();
       go(input.valueAsNumber - 1);
     });
-    const next = button("Next step", "M4 3v10l6-5zM11 3h2v10h-2z", () => {
+    const next = button("Next step", "M4 3.5v9L10.5 8zM11 3.5h1.5v9H11z", () => {
       stop();
       go(input.valueAsNumber + 1);
     });
@@ -230,7 +292,8 @@ const {
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
       output.value = `${index} / ${last}`;
-      input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
+      track.fill(index / (last || 1));
+      if (track.count !== last) track.stops((track.count = last));
       back.disabled = index === 0;
       next.disabled = index === last;
     };
@@ -240,9 +303,11 @@ const {
     return control(
       el(
         "div",
-        { className: "control steps" },
-        ...(label ? [el("span", {}, String(label))] : []),
-        el("div", {}, back, play, next, input, output),
+        { className: "control steps", style: roomFor(label, 300) },
+        ...(label ? [el("span", {}, ...flow(String(label)))] : []),
+        el("div", { className: "player" }, back, play, next),
+        track.node,
+        output,
       ),
       () => list[Math.min(last, input.valueAsNumber)],
       (value) => {
@@ -313,14 +378,18 @@ const {
       input.toggleAttribute("aria-invalid", Boolean(hint.textContent));
     };
     input.addEventListener("input", take);
-    return control(
+    const node =
       el(
         "div",
         { className: "control text" },
         el("label", { htmlFor: id }, String(label)),
         input,
         hint,
-      ),
+      );
+    const room = Math.max(8, Array.from(String(initial)).length + 1) * 8.5 + kit.textWidth(label, "13px system-ui") + 34;
+    node.style.flexBasis = `${Math.ceil(room)}px`;
+    return control(
+      node,
       () => value,
       (next) => {
         input.value = next;
@@ -454,13 +523,142 @@ const {
   }
 
   const codeWidth = (node) =>
-    64 +
+    50 +
     Math.max(
       ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
     );
 
   function pair(width, left, right) {
     return split(width, left, right, 0.5, true);
+  }
+
+  function panels(width, ...columns) {
+    const parts = columns.map((column) => {
+      const [title, make, share] = column;
+      if (typeof make !== "function")
+        throw new TypeError('panels: give each panel as ["Title", w => [shapes], share]');
+      return { title, make, share };
+    });
+    const GAP = 14;
+    const EDGE = 30;
+    const count = parts.length;
+    const side = count > 1 && width >= (count > 2 ? 640 : 560);
+    const room = width - GAP * (count - 1);
+    const draw = (widths, talls = []) =>
+      parts.map(({ title, make }, i) => {
+        kit.tall = talls[i];
+        const made = [make(Math.floor(widths[i]) - EDGE)]
+          .flat(Infinity)
+          .filter((item) => item != null && item !== false)
+          .map((item) => (typeof item === "string" ? note(item) : item));
+        kit.tall = undefined;
+        return el("section", { className: "panel" }, ...(title ? [el("h3", {}, ...rich(title))] : []), ...made);
+      });
+    const board = el("div", { className: "panels" });
+    board.style.gap = `${GAP}px`;
+    const chosen = kit.keep(null);
+    const now = scope.next;
+    if (!side) {
+      board.append(...draw(parts.map(() => width)));
+      return board;
+    }
+    const makeup = (panel) =>
+      [...panel.children].map((node) => node.tagName + (node.getAttribute("class") ?? "")).join();
+    const alike = (cards) => new Set(cards.map(makeup)).size === 1;
+    const split = (weights) => {
+      const sum = weights.reduce((a, b) => a + b, 0);
+      return weights.map((weight) => (room * weight) / sum);
+    };
+    let weights = parts.map(({ share }) => share ?? 1);
+    if (new Set(weights).size === 1) {
+      if (chosen.value?.width !== width) {
+        const options =
+          count === 2
+            ? [[1, 1], [4, 5], [5, 4], [2, 3], [3, 2], [1, 2], [2, 1]]
+            : [weights, ...weights.map((_, i) => weights.map((_, k) => (k === i ? 1.6 : 1)))];
+        const ruler = el("div", { className: "ruler" });
+        document.body.append(ruler);
+        const hooks = scope.mounted.length;
+        let best;
+        for (const option of options) {
+          const widths = split(option);
+          const drawn = draw(widths);
+          scope.next = now;
+          // Cards built from the same parts are there to be compared, so they stay equal.
+          if (best && alike(drawn)) break;
+          drawn.forEach((panel, i) => (panel.style.width = `${widths[i]}px`));
+          ruler.replaceChildren(...drawn);
+          const heights = drawn.map((panel) => panel.offsetHeight);
+          // A lone plot can grow to the height of its neighbor instead of leaving the card half empty.
+          const talls = drawn.map((panel, i) => {
+            const blank = Math.max(...heights) - heights[i];
+            return panel.querySelectorAll(".plot").length === 1 && blank > 24 ? 240 + Math.min(blank, 130) : undefined;
+          });
+          const cut = drawn.reduce(
+            (total, panel) =>
+              total +
+              [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0) +
+              [...panel.querySelectorAll(".code")].reduce(
+                (t, block) => {
+                  const over = codeWidth(block) - block.clientWidth;
+                  // Code a little too wide is set slightly smaller, which costs less than a small drawing.
+                  return t + (over <= 0 ? 0 : block.clientWidth / codeWidth(block) > 0.88 ? 6 : 15 + over);
+                },
+                0,
+              ),
+            0,
+          );
+          // A chart or a graph can always shrink, so the lowest layout would squeeze it. It carries the point, so it keeps its half.
+          const pinched = drawn.reduce(
+            (sum, panel, i) => sum + (panel.querySelector(".plot, [data-graph]") ? Math.max(0, 1 / count - widths[i] / room) * 600 : 0),
+            0,
+          );
+          const price =
+            Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4 + pinched;
+          if (!best || price < best.price - 6) best = { price, option, talls };
+        }
+        ruler.remove();
+        scope.mounted.length = hooks;
+        chosen.store({ width, ...best });
+      }
+      weights = scope.slots[now - 1].option;
+    }
+    const widths = split(weights);
+    board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
+    board.append(...draw(widths, scope.slots[now - 1]?.talls));
+    // Compared cards share their rows, so a longer caption on one side does not push its drawing lower.
+    const cards = [...board.children];
+    const lines = cards[0].childElementCount;
+    if (alike(cards) && cards.every((card) => card.childElementCount === lines)) {
+      board.style.rowGap = "0";
+      for (const card of cards)
+        Object.assign(card.style, { display: "grid", gridRow: `span ${lines}`, gridTemplateRows: "subgrid", rowGap: "12px" });
+    }
+    // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
+    scope.mounted.push(() => {
+      if (alike([...board.children])) {
+        // Grids of different length start at the same place, so equal positions sit across from each other.
+        for (let k = 0; k < lines; k++) {
+          const grids = cards.map((card) => card.children[k]);
+          // Keys that need a different number of lines would push one chart lower than the other.
+          const keys = grids.map((node) => node.querySelector(":scope > .plot-names"));
+          if (keys.every(Boolean)) {
+            const tallest = Math.max(...keys.map((key) => key.offsetHeight));
+            for (const key of keys) key.style.minHeight = `${tallest}px`;
+          }
+          if (!grids.every((node) => node.matches("svg[data-grid]"))) continue;
+          const most = Math.max(...grids.map((node) => node.clientWidth));
+          for (const node of grids) node.style.marginInline = `${Math.max(0, (node.parentNode.clientWidth - 28 - most) / 2)}px auto`;
+        }
+        return;
+      }
+      for (const panel of board.children) {
+        const drawings = panel.querySelectorAll(":scope > :not(h3)");
+        if (drawings.length === 1 && drawings[0].matches("svg") && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
+          drawings[0].classList.add("alone");
+      }
+    });
+    return board;
   }
 
   function show(inputs, view) {
@@ -474,7 +672,26 @@ const {
           `show control "${key}" must be made by range(), choice(), steps(), point(), text(), cell(), ask() or again()`,
         );
 
-    for (const [key, { land = {}, node, read }] of entries)
+    const looked = new Set();
+    for (const [key, { land = {}, node, read }] of entries) {
+      // Options that only move sliders are named by those numbers. Once a slider moves away, none is chosen.
+      const sliders = Object.entries(land)
+        .map(([target, values]) => ({
+          values,
+          moved: inputs[target],
+          slider: inputs[target]?.resolve ? null : inputs[target]?.node.querySelector("input[type=range]"),
+        }))
+        .filter(({ slider }) => slider);
+      const count = Math.max(0, ...sliders.map(({ values }) => values.length));
+      const places = Array.from({ length: count }, (_, i) => sliders.map(({ values }) => values[i]).join());
+      if (count && new Set(places).size === count)
+        for (const { moved } of sliders)
+          moved.node.addEventListener("input", () =>
+            node.classList.toggle(
+              "left",
+              !looked.has(key) && sliders.some(({ slider, values }) => values[read()] != null && slider.valueAsNumber !== values[read()]),
+            ),
+          );
       for (const [target, values] of Object.entries(land)) {
         const write = inputs[target]?.write;
         if (!write)
@@ -483,13 +700,9 @@ const {
           const value = values[read()];
           if (value != null) write(value);
         });
-        const slider = inputs[target].node.querySelector("input[type=range]");
-        if (slider && new Set(values).size === values.length && !inputs[target].resolve)
-          inputs[target].node.addEventListener("input", () =>
-            node.classList.toggle("left", slider.valueAsNumber !== values[read()]),
-          );
         node.addEventListener("input", () => node.classList.remove("left"));
       }
+    }
 
     const output = el("div", { className: "view" });
     const section = el("section", { className: "visual" }, output);
@@ -508,13 +721,45 @@ const {
       }
     }
 
+    // A key whose color is not on screen at this step steps back, and returns when the color does.
+    function dimAbsent() {
+      const keys = [...output.querySelectorAll(".legend > span")];
+      if (keys.length < 3) return;
+      const rest = output.cloneNode(true);
+      rest.querySelectorAll(".legend").forEach((node) => node.remove());
+      const drawn = rest.innerHTML;
+      for (const key of keys) {
+        const paint = key.querySelector("circle, path")?.getAttribute("fill");
+        if (/^var\(--c\d\)$/.test(paint ?? "") && !drawn.includes(paint)) key.classList.add("absent");
+      }
+    }
+
+    function mergeNames() {
+      // "Split tax" on the curve and "Split tax: only the part above" in a legend are one entry.
+      const drawn = [...output.querySelectorAll(".plot-names > span")];
+      for (const key of output.querySelectorAll(".legend > span")) {
+        const long = key.textContent.trim();
+        const paint = key.querySelector("circle, path")?.getAttribute("fill") ?? "";
+        const same = drawn.find((name) => {
+          const short = name.textContent.trim();
+          return long.length > short.length && long.startsWith(short) && name.querySelector("path").getAttribute("stroke") === paint;
+        });
+        if (!same) continue;
+        same.lastChild.replaceChildren(...flow(long));
+        key.remove();
+      }
+    }
+
     function dropRepeatedNames() {
+      mergeNames();
       const named = new Set(
         [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
       );
-      for (const legend of output.querySelectorAll(".legend")) {
-        for (const key of [...legend.children])
+      for (const legend of output.querySelectorAll(".legend:not(.counts)")) {
+        for (const key of [...legend.children]) {
           if (named.has(key.textContent)) key.remove();
+          named.add(key.textContent);
+        }
         if (!legend.childElementCount) legend.remove();
       }
     }
@@ -575,10 +820,120 @@ const {
       return out;
     }
 
+    // Two short drawings in a row, each under its own heading, read better as a pair.
+    function couple(items) {
+      if (width < 560) return items;
+      const limit = (width - 14) / 2 - 30;
+      const small = (node) => node?.matches?.("svg") && Number(node.getAttribute("width")) <= limit;
+      const out = [];
+      for (let i = 0; i < items.length; i++) {
+        const [title, one, next, two] = items.slice(i, i + 4);
+        const heading = (node) => node?.matches?.(".note") && node.textContent.length < 60;
+        if (!heading(title) || !small(one) || !heading(next) || !small(two)) {
+          out.push(items[i]);
+          continue;
+        }
+        const card = (head, drawing) =>
+          el("section", { className: "panel" }, el("h3", {}, ...head.childNodes), drawing);
+        const board = el("div", { className: "panels" }, card(title, one), card(next, two));
+        Object.assign(board.style, { gap: "14px", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" });
+        out.push(board);
+        i += 3;
+      }
+      return out;
+    }
+
+    // The key goes under the drawing it explains, so the drawing comes right after the conclusion.
+    function sink(items) {
+      const out = [...items];
+      const drawing = (node) => node.matches?.("svg, .stack, .panels, .split, .scroll, .plot, .lanes");
+      if (width < 560) {
+        // A phone shows one drawing at a time, so its key comes first, above the drawings it covers and their titles.
+        for (let i = 1; i < out.length; i++) {
+          if (!out[i].matches?.(".legend") || !drawing(out[i - 1])) continue;
+          let to = i - 1;
+          while (to > 1 && (drawing(out[to - 1]) || out[to - 1].matches?.(".note"))) to--;
+          if (to === 1 && drawing(out[0])) to = 0;
+          out.splice(to, 0, ...out.splice(i, 1));
+        }
+        return out;
+      }
+      if (out.filter(drawing).length > 1) return out;
+      for (let i = 0; i < out.length - 1; i++)
+        if (out[i].matches?.(".legend") && out[i + 1].matches?.("svg, .stack, .panels, .split, .scroll")) {
+          [out[i], out[i + 1]] = [out[i + 1], out[i]];
+          i++;
+        }
+      return out;
+    }
+
+    function arrange(all) {
+      const [lead, ...others] = sink(all);
+      const items = [lead, ...couple(others)];
+      const [first, second, ...rest] = items;
+      if (!first.matches?.(".note")) return beside(items);
+      first.classList.add("lead");
+      if (second?.matches?.(".stats") && width < 560 && !second.querySelector(".matrix")) {
+        const cells = [...second.children];
+        const room = width / Math.min(3, cells.length) - 14;
+        const tight = cells.some(
+          (cell) =>
+            kit.textWidth(cell.firstChild.textContent, "13px system-ui") > room ||
+            kit.textWidth(cell.lastChild.textContent, "600 20px system-ui") > room,
+        );
+        if (tight || held.get("lines")) {
+          held.set("lines", true);
+          second.classList.add("lines");
+        }
+      }
+      if (!second?.matches?.(".stats") || width < 560 || second.childElementCount > 3)
+        return [first, ...beside(items.slice(1))];
+      // Numbers with short names sit beside the conclusion. Longer names would wrap and lose their line,
+      // so they get a row of their own.
+      const room = [...second.children].reduce(
+        (sum, cell) =>
+          sum +
+          22 +
+          Math.max(
+            kit.textWidth(cell.firstChild.textContent, "13px system-ui"),
+            kit.textWidth(cell.lastChild.textContent, "600 20px system-ui"),
+          ),
+        0,
+      );
+      const long = held.get("strip") || room > width * 0.46;
+      if (long) held.set("strip", true);
+      if (long && !second.querySelector(".matrix")) {
+        second.classList.add("strip");
+        return [first, second, ...beside(rest)];
+      }
+      return [el("div", { className: "headline" }, first, second), ...beside(rest)];
+    }
+
+    // Captions differ in length from step to step. Hold the tallest so the figure stays still.
+    const held = new Map();
+    function settle() {
+      for (const name of [".lead", ".headline .stats"]) {
+        const node = output.querySelector(name);
+        if (!node) continue;
+        const key = `${name} ${width}`;
+        const [w, h] = held.get(key) ?? [0, 0];
+        const box = [Math.max(w, name === ".lead" ? 0 : node.offsetWidth), Math.max(h, node.offsetHeight)];
+        held.set(key, box);
+        if (box[0]) node.style.minWidth = `${box[0]}px`;
+        node.style.minHeight = `${box[1]}px`;
+      }
+    }
+
     function render() {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
       );
+      // Note which options the figure itself looks at. The others only move sliders.
+      for (const [key, { land }] of entries) {
+        if (!land) continue;
+        const value = values[key];
+        Object.defineProperty(values, key, { enumerable: true, get: () => (looked.add(key), value) });
+      }
       for (const [key, input] of entries)
         if (input.resolve) values[key] = input.resolve(values);
       for (const [, input] of entries)
@@ -595,22 +950,34 @@ const {
         throw new TypeError(
           "show view must return DOM elements, such as [plot(...), note(...)]",
         );
-      const held = output.contains(document.activeElement)
+      const focused = output.contains(document.activeElement)
         ? [...output.querySelectorAll("[tabindex],button")].indexOf(
             document.activeElement,
           )
         : -1;
       output.replaceChildren(
-        ...beside(
-          items.map((item) => (typeof item === "string" ? note(item) : item)),
-        ),
+        ...arrange(items.map((item) => (typeof item === "string" ? note(item) : item))),
       );
+      settle();
       dropRepeatedNames();
+      for (const box of output.querySelectorAll(".scroll")) {
+        const mark = () =>
+          box.classList.toggle("more", box.scrollLeft + box.clientWidth < box.scrollWidth - 4);
+        box.addEventListener("scroll", mark, { passive: true });
+        mark();
+      }
+      for (const block of output.querySelectorAll(".code")) {
+        // A slightly smaller size is easier to read than a line that breaks.
+        const need = codeWidth(block);
+        const have = block.clientWidth;
+        if (have && need > have && have / need > 0.8) block.style.fontSize = `${Math.floor((120 * have) / need) / 10}px`;
+      }
       for (const run of mounted) run();
-      if (held >= 0)
+      dimAbsent();
+      if (focused >= 0)
         output
           .querySelectorAll("[tabindex],button")
-          [held]?.focus({ preventScroll: true });
+          [focused]?.focus({ preventScroll: true });
     }
 
     output.addEventListener("pointerdown", (event) => {
@@ -632,11 +999,157 @@ const {
       output.addEventListener("pointercancel", end);
     });
 
+    // Marks close to each other move their names apart, within the line. The ticks stay where the values are.
+    function spreadSpots() {
+      for (const line of section.querySelectorAll(".spotted .rail")) {
+        const control = line.closest(".control");
+        const spots = [...line.querySelectorAll(".spot")]
+          .map((node) => ({
+            node,
+            stop: Number(node.style.getPropertyValue("--stop")),
+            half: kit.textWidth(node.textContent, "600 11px system-ui") / 2 + 4,
+          }))
+          .sort((a, b) => a.stop - b.stop);
+        const need = (list) => list.reduce((sum, { half }) => sum + 2 * half, 0);
+        // On a phone the slider takes the whole line when its marks need the room.
+        control.classList.remove("own-line");
+        control.classList.toggle("own-line", width < 480 && need(spots) > line.clientWidth);
+        const long = line.clientWidth;
+        const knob = parseFloat(getComputedStyle(line).getPropertyValue("--knob")) || 16;
+        for (const spot of spots) {
+          spot.at = spot.x = knob / 2 + (long - knob) * spot.stop;
+          spot.node.classList.remove("bare");
+        }
+        const shown = [...spots];
+        while (shown.length > 2 && need(shown) > long + 8) {
+          // Still too many: the mark closest to its neighbors keeps its tick and loses its name.
+          let tight = 1;
+          const span = (k) => shown[k + 1].at - shown[k - 1].at;
+          for (let k = 2; k < shown.length - 1; k++) if (span(k) < span(tight)) tight = k;
+          shown.splice(tight, 1)[0].node.classList.add("bare");
+        }
+        for (let pass = 0; pass < 24; pass++) {
+          for (let k = 1; k < shown.length; k++) {
+            const [a, b] = [shown[k - 1], shown[k]];
+            const lap = a.x + a.half - (b.x - b.half);
+            if (lap > 0) {
+              a.x -= lap / 2;
+              b.x += lap / 2;
+            }
+          }
+          for (const spot of shown) spot.x = Math.max(spot.half - 4, Math.min(long - spot.half + 4, spot.x));
+        }
+        for (const { node, at, x } of spots) node.style.setProperty("--shift", `${(x - at).toFixed(1)}px`);
+      }
+    }
+
+    // T3 Code sizes the frame when the figure opens. A step that grows later would scroll inside it,
+    // so walk the steps once and keep room for the tallest.
+    function reserve() {
+      section.style.minHeight = "";
+      const sliders = [...section.querySelectorAll(".controls input[type=range]")];
+      const groups = [...section.querySelectorAll(".controls [role=radiogroup]")].map((group) => [
+        ...group.querySelectorAll("input"),
+      ]);
+      if (!sliders.length && !groups.length) return;
+      const start = { sliders: sliders.map((s) => s.value), radios: groups.map((g) => g.find((r) => r.checked)) };
+      const fire = (input) => input.dispatchEvent(new Event("input", { bubbles: true }));
+      const words = [...section.querySelectorAll(".controls input[type=text]")].map((input) => [input, input.value]);
+      const open = section.offsetHeight;
+      const until = performance.now() + 250;
+      let most = open;
+      const at = (slider, share) => {
+        if (performance.now() > until || slider.closest("[hidden]")) return;
+        const [min, max, step] = [slider.min, slider.max, slider.step].map(Number);
+        slider.value = min + Math.round(((max - min) * share) / step) * step;
+        fire(slider);
+        most = Math.max(most, section.offsetHeight);
+      };
+      const cases = [null, ...groups.flatMap((group, i) => group.map((radio) => [radio, start.radios[i]]))];
+      // The landing and last steps of every case come first, the steps between only while there is time.
+      for (const shares of [[1], [0.5, 0], [0.75, 0.25], [0.9, 0.6, 0.4, 0.1]])
+        for (const one of cases) {
+          if (performance.now() > until) break;
+          if (one) {
+            one[0].checked = true;
+            fire(one[0]);
+            most = Math.max(most, section.offsetHeight);
+          }
+          const lead = sliders.findLast((slider) => !slider.closest("[hidden]"));
+          if (lead) for (const share of shares) at(lead, share);
+          if (!one) {
+            for (const slider of sliders)
+              if (slider !== lead)
+                for (const share of shares) {
+                  const was = slider.value;
+                  at(slider, share);
+                  slider.value = was;
+                  fire(slider);
+                }
+            continue;
+          }
+          one[1].checked = true;
+          fire(one[1]);
+        }
+      for (const radio of start.radios) {
+        radio.checked = true;
+        fire(radio);
+      }
+      for (const [input, value] of words)
+        if (input.value !== value) {
+          input.value = value;
+          fire(input);
+        }
+      sliders.forEach((slider, i) => {
+        slider.value = start.sliders[i];
+        fire(slider);
+      });
+      section.querySelectorAll(".left").forEach((node) => node.classList.remove("left"));
+      slots.length = 0;
+      draw();
+      if (most > section.offsetHeight) section.style.minHeight = `${Math.min(most, open + 220)}px`;
+    }
+
+    // Two sliders in a row are usually compared, so they share a line if that costs no height.
+    function pairSliders() {
+      const panel = section.querySelector(":scope > .controls");
+      if (!panel) return;
+      panel.querySelectorAll(":scope > .turn").forEach((node) => node.remove());
+      if (width < 560) return;
+      const top = (node) => Math.round(node.getBoundingClientRect().top + node.offsetHeight / 2);
+      const nodes = [...panel.children].filter((node) => node.offsetHeight);
+      for (const node of nodes) node.classList.remove("half");
+      nodes.forEach((one, i) => {
+        const two = nodes[i + 1];
+        if (!two?.matches(".range") || !one.matches(".range") || top(one) === top(two)) return;
+        // Long names keep two sliders apart although half a line each would do.
+        const fits = [one, two].every(
+          (node) => kit.textWidth(node.querySelector("label").textContent, "13px system-ui") + 200 < width / 2,
+        );
+        if (!fits || one.matches(".half")) return;
+        const height = panel.offsetHeight;
+        for (const node of [one, two]) node.classList.add("half");
+        if (panel.offsetHeight >= height) for (const node of [one, two]) node.classList.remove("half");
+      });
+      for (let i = 1; i < nodes.length - 1; i++) {
+        const [before, one, two] = nodes.slice(i - 1, i + 2);
+        if (!one.matches(".range") || !two.matches(".range") || before.matches(".range")) continue;
+        if (Math.abs(top(before) - top(one)) > 6 || Math.abs(top(one) - top(two)) < 6) continue;
+        const height = panel.offsetHeight;
+        const turn = el("i", { className: "turn" });
+        one.before(turn);
+        if (panel.offsetHeight > height + 6 || Math.abs(top(one) - top(two)) > 6) turn.remove();
+      }
+    }
+
     function resize() {
       if (output.clientWidth === width) return;
       width = output.clientWidth;
+      pairSliders();
+      spreadSpots();
       codeStaysWide = false;
       draw();
+      reserve();
     }
 
     if (entries.length) {
@@ -659,10 +1172,11 @@ const {
 
   function legend(rows) {
     return kit.legend(
-      rows.map(([label, value]) => ({
+      rows.map(([label, value, dash]) => ({
         label,
         color: kit.color(value, "legend: color"),
-        dot: true,
+        dash,
+        dot: !dash,
       })),
     );
   }
@@ -685,15 +1199,15 @@ const {
         el(
           "div",
           {},
-          el("dt", {}, String(label)),
+          el("dt", {}, ...flow(String(label))),
           el(
             "dd",
             {},
             Array.isArray(value?.[0])
               ? matrix(value)
               : typeof value === "number"
-                ? kit.number(Number(value.toPrecision(4)))
-                : String(value),
+                ? kit.amount(value)
+                : String(value).replace(/^[-−](?=0(\.0*)?$)/, ""),
           ),
         ),
       ),
@@ -710,24 +1224,34 @@ const {
       : String(source)
           .replace(/^\n|\n\s*$/g, "")
           .split("\n");
-    for (const line of highlighted)
+    // An entry is a line number, or [number, "part"] when only a part of the line runs, such as a callback.
+    const lit = new Map(highlighted.map((entry) => (Array.isArray(entry) ? entry : [entry, null])));
+    for (const [line, part] of lit) {
       if (!Number.isInteger(line) || line < 1 || line > lines.length)
         throw new RangeError(
           `code highlighted line ${line} must be from 1 to ${lines.length}`,
         );
+      if (part && !lines[line - 1].includes(part))
+        throw new RangeError(`code line ${line} has no "${part}"`);
+    }
     return el(
       "pre",
       { className: "code" },
       el(
         "code",
         {},
-        ...lines.map((line, index) =>
-          el(
-            highlighted.includes(index + 1) ? "mark" : "span",
-            {},
-            `${line}\n`,
-          ),
-        ),
+        ...lines.map((line, index) => {
+          const part = lit.get(index + 1);
+          if (!part) return el(lit.has(index + 1) ? "mark" : "span", {}, `${line}\n`);
+          const at = line.indexOf(part);
+          return el(
+            "mark",
+            { className: "part" },
+            line.slice(0, at),
+            el("b", {}, part),
+            `${line.slice(at + part.length)}\n`,
+          );
+        }),
       ),
     );
   }
@@ -775,6 +1299,14 @@ const {
       typeof value === "number"
         ? String(Number(value.toPrecision(6))).replace("-", "−")
         : String(value);
+
+    // Whole numbers stay exact, others keep four digits. Long ones get separators.
+    const amount = (value) => {
+      const n = Number.isInteger(value) && Math.abs(value) < 1e15 ? value : Number(value.toPrecision(4));
+      return Math.abs(n) >= 1e4 && Math.abs(n) < 1e15
+        ? n.toLocaleString("en-US").replace("-", "−")
+        : number(n);
+    };
 
     function ticks(lo, hi, count) {
       const rough = (hi - lo) / Math.max(1, count);
@@ -909,7 +1441,7 @@ const {
                   "stroke-dasharray": dash ? "5 3" : null,
                 }),
           );
-          return el("span", {}, key, el("span", {}, String(label)));
+          return el("span", {}, key, el("span", {}, ...flow(String(label))));
         }),
       );
     }
@@ -936,6 +1468,9 @@ const {
       el,
       svg,
       rich,
+      words,
+      amount,
+      flow,
       textWidth,
       fit,
       color,
@@ -966,6 +1501,7 @@ const {
     random,
     split,
     pair,
+    panels,
     legend,
     note,
     stats,

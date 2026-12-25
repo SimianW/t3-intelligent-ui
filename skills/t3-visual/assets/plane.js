@@ -35,7 +35,7 @@ function plane(options, width) {
     points.map((p, i) => (i ? "L" : "M") + at(p).join(" ")).join("") +
     (close ? "z" : "");
 
-  const count = Math.max(4, w / 44);
+  const count = Math.max(4, w / 34);
   const step = kit.ticks(...x, count);
   const gap = step.length > 1 ? step[1] - step[0] : 1;
   const lines = (range) => {
@@ -77,6 +77,10 @@ function plane(options, width) {
       );
     }
 
+  // Lines may run past the ranges, but not over the numbers on the axes.
+  const clip = `plane-${Math.random().toString(36).slice(2)}`;
+  root.append(svg("clipPath", { id: clip }, svg("rect", { width: w, height: h })));
+
   const matrix = options.matrix;
   if (matrix) {
     if (
@@ -90,10 +94,6 @@ function plane(options, width) {
     ];
     const reach = Math.ceil(
       Math.max(...x.map(Math.abs), ...y.map(Math.abs)) / gap,
-    );
-    const clip = `plane-${Math.random().toString(36).slice(2)}`;
-    root.append(
-      svg("clipPath", { id: clip }, svg("rect", { width: w, height: h })),
     );
     const mesh = svg("g", {
       "clip-path": `url(#${clip})`,
@@ -156,6 +156,7 @@ function plane(options, width) {
     root.append(
       svg("path", {
         d: path(line.points),
+        "clip-path": `url(#${clip})`,
         fill: "none",
         stroke: paint,
         "stroke-width": 2,

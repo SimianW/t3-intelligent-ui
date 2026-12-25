@@ -43,6 +43,7 @@ Open the printed file locally. In T3 Code, the agent passes that path to `html_p
 | [Saddle point](examples/views/saddle.js) | Follow gradient descent off a ridge. Start exactly on the ridge and it stays. |
 | [Shortest path](examples/views/shortest-path.js) | Step to the moment a longer route turns out cheaper. Make the direct road cheap and it wins. |
 | [Lost reply](examples/views/lost-reply.js) | Retry a payment whose reply got lost. Add a key and the customer pays once. |
+| [Undo and redo](examples/views/redo.js) | Type after an undo and see why the redo is gone. Two cards share one row. |
 | [Build and display](examples/views/build.js) | Follow a view through assembly, display and interaction. |
 
 ![Two database reads on the same time scale](docs/overlap.png)
@@ -58,11 +59,27 @@ A view combines small parts. There is no template per subject, and only the part
 | `flow`, `modules`, `tracks`, `lanes` | One path through a process, files and the routes between them, overlapping intervals, queues |
 | `network`, `sequence` | Graphs, state machines and linked lists, messages between a client and its servers |
 | `bars`, `crowd`, `stats` | Comparisons, shares and counts of cases |
+| `panels` | Two to four cards side by side that pick their own widths and stack on phones |
 | `range`, `choice`, `steps`, `point`, `text`, `cell`, `ask`, `again` | Sliders, presets, step-by-step replay, dragging, typed input, picking a cell, predicting, resampling |
 
 ![Gradient descent sliding off a saddle](docs/saddle.png)
 
-The builder also writes `check.html` beside the view. It lines up the start, both ends and every option at phone width, prints the caption of every step, and warns about controls that change nothing. The agent reads it before showing the view.
+### Layout the agent can see
+
+A model that writes a figure does not know how large its parts come out. The builder also writes `check.html` beside the view. It shows the figure at its real width, marks empty areas and the end of the first screen, and prints the size and place of every block with a line for each thing to fix.
+
+![A figure with a small table in the middle. The empty areas on both sides are outlined and labelled with their size](docs/check.png)
+
+```text
+LAYOUT at 728: 527 tall, 67% filled
+controls 728x28 at 0,0
+lead 728x23 at 0,44
+Results 392x160 at 168,83
+modules 728x268 at 0,259
+FIX Results uses 392 of 728 across for 160 of height. Put it beside another block in panels.
+```
+
+Below that it lines up the start, both ends and every option at phone width, prints the caption of every step, and warns about controls that change nothing. The agent reads it before showing the view.
 
 ## Show photos
 

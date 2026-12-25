@@ -24,7 +24,10 @@ const PARTS = {
   sequence: "sequence",
 };
 
-const SHEET = `#app { width: 344px }
+const SHEET = `#app { width: 728px }
+.survey { position: relative; width: 728px; margin-bottom: 32px }
+.hole { position: absolute; display: grid; place-items: center; border: 2px dashed var(--c5); background: color-mix(in srgb, var(--c5) 14%, transparent); color: var(--c5); font-weight: 600 }
+.fold { position: absolute; left: 0; width: 100%; border-top: 2px dashed var(--c2); color: var(--c2); text-align: right }
 #sheet { display: grid; grid-template-columns: repeat(auto-fill, 344px); gap: 28px 24px; align-items: start }
 .state { display: grid; gap: 12px }
 .state > b { padding: 2px 8px; background: var(--ink); color: var(--paper) }
